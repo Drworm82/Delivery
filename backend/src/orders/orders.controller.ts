@@ -30,14 +30,8 @@ export class OrdersController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
-  findAll(
-    @Req() req: any,
-  ) {
-    if (req.user?.role === 'SUPER_ADMIN') {
-      return this.ordersService.findAll()
-    }
-    return this.ordersService.findAll(req.user?.storeId ?? undefined)
+  findAll() {
+    return this.ordersService.findAll()
   }
 
   @Post(':id/interests')
