@@ -180,21 +180,51 @@ function registerDriver() {
 
 async function loadOrders() {
 
-  const response =
-    await fetch(
-      `${API_URL}/orders`
-    )
+  let orders = []
 
-  const orders =
-    await response.json()
+  try {
+
+    const response =
+      await fetch(
+        `${API_URL}/orders`
+      )
+
+    if (response.ok) {
+
+      orders =
+        await response.json()
+    }
+  }
+
+  catch (err) {
+
+    console.error(
+      'Error loading orders:',
+      err
+    )
+  }
+
+  if (
+    !Array.isArray(orders)
+  ) {
+
+    orders = []
+  }
 
   const availableOrders =
     orders.filter(
 
       order => {
 
+        const items =
+          Array.isArray(
+            order.items
+          )
+            ? order.items
+            : []
+
         const totalWeight =
-          order.items.reduce(
+          items.reduce(
 
             (total, item) => {
 
@@ -538,42 +568,54 @@ async function loadOrders() {
               return
             }
 
-            await fetch(
+            try {
 
-              `${API_URL}/orders/${orderId}`,
+              const res =
+                await fetch(
 
-              {
+                  `${API_URL}/orders/${orderId}`,
 
-                method:
-                  'PATCH',
+                  {
 
-                headers: {
+                    method:
+                      'PATCH',
 
-                  'Content-Type':
-                    'application/json',
-                },
+                    headers: {
 
-                body:
-                  JSON.stringify({
+                      'Content-Type':
+                        'application/json',
+                    },
 
-                    driverId:
-                      driver.id,
+                    body:
+                      JSON.stringify({
 
-                    driverName:
-                      driver.name,
+                        driverId:
+                          driver.id,
 
-                    driverVehicle:
-                      driver.vehicle,
+                        driverName:
+                          driver.name,
 
-                    status:
-                      'ON_THE_WAY',
-                  }),
+                        driverVehicle:
+                          driver.vehicle,
+
+                        status:
+                          'ON_THE_WAY',
+                      }),
+                  }
+                )
+
+              if (res.ok) {
+
+                alert(
+                  'Pedido recogido'
+                )
               }
-            )
+            }
 
-            alert(
-              'Pedido recogido'
-            )
+            catch (err) {
+
+              console.error(err)
+            }
 
             loadOrders()
           }
@@ -626,33 +668,45 @@ async function loadOrders() {
             const orderId =
               button.dataset.order
 
-            await fetch(
+            try {
 
-              `${API_URL}/orders/${orderId}`,
+              const res =
+                await fetch(
 
-              {
+                  `${API_URL}/orders/${orderId}`,
 
-                method:
-                  'PATCH',
+                  {
 
-                headers: {
+                    method:
+                      'PATCH',
 
-                  'Content-Type':
-                    'application/json',
-                },
+                    headers: {
 
-                body:
-                  JSON.stringify({
+                      'Content-Type':
+                        'application/json',
+                    },
 
-                    status:
-                      'DELIVERED',
-                  }),
+                    body:
+                      JSON.stringify({
+
+                        status:
+                          'DELIVERED',
+                      }),
+                  }
+                )
+
+              if (res.ok) {
+
+                alert(
+                  'Pedido entregado'
+                )
               }
-            )
+            }
 
-            alert(
-              'Pedido entregado'
-            )
+            catch (err) {
+
+              console.error(err)
+            }
 
             loadOrders()
           }
