@@ -13,3 +13,6 @@ backend/dist
 frontend/dist
 
 postgres
+
+*.backup
+backend/.git.backup/
