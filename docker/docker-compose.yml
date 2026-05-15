@@ -20,3 +20,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  adminer:
+    image: adminer
+    container_name: tiendita_adminer
+    restart: unless-stopped
+
+    ports:
+      - "8080:8080"

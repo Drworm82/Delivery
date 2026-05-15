@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tiendita Admin</title>
+
+  <!-- Estilos -->
+  <link rel="stylesheet" href="./styles/main.css">
+  <link rel="stylesheet" href="./styles/orders.css">
+  <link rel="stylesheet" href="./styles/products.css">
+</head>
+<body>
+
+  <div id="app">
+
+    <!-- #########################################################
+         01. FORMULARIO PRODUCTOS
+    ######################################################### -->
+    <form id="productForm">
+      <input type="text" name="name" placeholder="Nombre" required />
+      <input type="text" name="description" placeholder="Descripción" />
+      <input type="text" name="category" placeholder="Categoría" />
+      <input type="number" name="price" placeholder="Precio" required />
+      <input type="number" name="stock" placeholder="Stock" required />
+      <input type="checkbox" name="active" checked /> Activo
+      <input type="text" name="imageUrl" placeholder="URL de la imagen" />
+      <button type="submit">Guardar</button>
+    </form>
+
+    <!-- #########################################################
+         02. CONTENEDOR PRODUCTOS
+    ######################################################### -->
+    <div id="productsContainer"></div>
+
+    <!-- #########################################################
+         03. CONTENEDOR PEDIDOS
+    ######################################################### -->
+    <div id="ordersContainer"></div>
+
+  </div>
+
+  <!-- #########################################################
+       04. MAIN JS
+  ######################################################### -->
+  <script type="module" src="./main.js"></script>
+
+</body>
+</html>

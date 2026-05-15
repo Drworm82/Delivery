@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta
+    name="viewport"
+    content="
+      width=device-width,
+      initial-scale=1.0
+    "
+  />
+
+  <title>
+    Tiendita Admin
+  </title>
+
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="/favicon.svg"
+  />
+
+</head>
+
+<body>
+
+  <div id="app">
+
+    <!-- #########################################################
+         01. FORMULARIO PRODUCTOS
+    ######################################################### -->
+
+    <form id="productForm">
+
+      <input
+        type="text"
+        name="name"
+        placeholder="Nombre"
+        required
+      />
+
+      <input
+        type="text"
+        name="description"
+        placeholder="Descripción"
+      />
+
+      <input
+        type="text"
+        name="category"
+        placeholder="Categoría"
+      />
+
+      <input
+        type="number"
+        name="price"
+        placeholder="Precio"
+        required
+      />
+
+      <input
+        type="number"
+        name="stock"
+        placeholder="Stock"
+        required
+      />
+
+      <label>
+
+        <input
+          type="checkbox"
+          name="active"
+          checked
+        />
+
+        Activo
+
+      </label>
+
+      <input
+        type="text"
+        name="imageUrl"
+        placeholder="URL imagen"
+      />
+
+      <button type="submit">
+
+        Guardar
+
+      </button>
+
+    </form>
+
+
+    <!-- #########################################################
+         02. PRODUCTOS
+    ######################################################### -->
+
+    <div id="productsContainer"></div>
+
+
+    <!-- #########################################################
+         03. PEDIDOS
+    ######################################################### -->
+
+    <div id="ordersContainer"></div>
+
+  </div>
+
+  <script
+    type="module"
+    src="/src/main.js"
+  ></script>
+
+</body>
+
+</html>

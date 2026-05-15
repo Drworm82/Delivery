@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  STORE_ADMIN
+  DRIVER
+}
+
+model Order {
+  id            String          @id @default(cuid())
+  customer      String
+  address       String
+  total         Float
+  status        String
+  createdAt     DateTime        @default(now())
+  driverId      String?
+  driverName    String?
+  driverVehicle String?
+  pickupCode    String?
+  interests     OrderInterest[]
+  items         OrderItem[]
+}
+
+model OrderInterest {
+  id            String   @id @default(cuid())
+  driverId      String
+  driverName    String
+  driverVehicle String
+  orderId       String
+  createdAt     DateTime @default(now())
+  Order         Order    @relation(fields: [orderId], references: [id])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  quantity  Int
+  price     Float
+  orderId   String
+  productId String
+  createdAt DateTime @default(now())
+  Order     Order    @relation(fields: [orderId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  price       Float
+  stock       Int
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  category    String?
+  description String?
+  imageUrl    String?
+  weightKg    Float       @default(0)
+  items       OrderItem[]
+}
+
+model StoreStatus {
+  id            String   @id @default(cuid())
+  storeId       String   @unique
+  hostname      String?
+  ip            String?
+  uptime        Float?
+  memoryUsed    BigInt?
+  memoryTotal   BigInt?
+  cpuUsage      Float?
+  backendStatus String?
+  adminStatus   String?
+  driverStatus  String?
+  lastSeen      DateTime @updatedAt
+  createdAt     DateTime @default(now())
+}
+
+model User {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  name      String
+  password  String
+  role      UserRole
+  storeId   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}

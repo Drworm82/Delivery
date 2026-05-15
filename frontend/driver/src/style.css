@@ -1,0 +1,241 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: #0f172a;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  width: 100%;
+}
+
+.container {
+  width: 100%;
+  max-width: 100%;
+  padding: 14px;
+  padding-bottom: 120px;
+}
+
+.card {
+  background: #111827;
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.35);
+}
+
+.section {
+  margin-bottom: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+h1 {
+  margin-top: 0;
+  margin-bottom: 18px;
+  font-size: 28px;
+}
+
+strong {
+  font-size: 18px;
+}
+
+input {
+  width: 100%;
+  margin-top: 10px;
+  border: none;
+  border-radius: 14px;
+  background: #1f2937;
+  color: white;
+  padding: 16px;
+  font-size: 18px;
+}
+
+button {
+  width: 100%;
+  border: none;
+  border-radius: 16px;
+  padding: 18px;
+  font-size: 18px;
+  font-weight: bold;
+  color: white;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.accept-btn {
+  background: #2563eb;
+}
+
+.pickup-btn {
+  background: #f59e0b;
+}
+
+.navigate-btn {
+  background: #7c3aed;
+}
+
+.delivered-btn {
+  background: #059669;
+}
+
+#saveDriverBtn {
+  background: #2563eb;
+}
+
+.pickup-input {
+  margin-bottom: 12px;
+}
+
+@media (min-width: 768px) {
+
+  .container {
+
+    max-width: 700px;
+
+    margin: 0 auto;
+  }
+
+  .buttons {
+
+    flex-direction: row;
+  }
+
+  button {
+
+    width: auto;
+
+    flex: 1;
+  }
+}
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+.container {
+  padding-top: max(
+    16px,
+    env(safe-area-inset-top)
+  );
+
+  padding-bottom: max(
+    120px,
+    env(safe-area-inset-bottom)
+  );
+}
+
+.card {
+  border:
+    1px solid rgba(
+      255,
+      255,
+      255,
+      0.05
+    );
+}
+
+.section {
+  font-size: 17px;
+}
+
+.accept-btn,
+.pickup-btn,
+.navigate-btn,
+.delivered-btn,
+#saveDriverBtn {
+
+  min-height: 62px;
+
+  font-size: 20px;
+}
+
+input {
+  min-height: 58px;
+}
+
+h1 {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+
+  background: #0f172a;
+
+  padding-top: 10px;
+  padding-bottom: 14px;
+
+  margin-top: 0;
+}
+
+.bottom-bar {
+
+  position: fixed;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  z-index: 999;
+
+  background: #111827;
+
+  border-top:
+    1px solid rgba(
+      255,
+      255,
+      255,
+      0.08
+    );
+
+  padding: 14px;
+
+  padding-bottom:
+    max(
+      14px,
+      env(safe-area-inset-bottom)
+    );
+
+  display: flex;
+
+  gap: 12px;
+
+  box-shadow:
+    0 -4px 20px rgba(
+      0,
+      0,
+      0,
+      0.35
+    );
+}
+
+.bottom-bar button {
+
+  margin: 0;
+
+  min-height: 62px;
+}
+
+.active-order-card {
+
+  border:
+    2px solid #2563eb;
+}

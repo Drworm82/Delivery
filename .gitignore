@@ -1,5 +1,15 @@
 node_modules
-.env
 dist
+.env
+.prisma
 coverage
+*.log
+
+backend/node_modules
+frontend/node_modules
+agent/node_modules
+
+backend/dist
+frontend/dist
+
 postgres

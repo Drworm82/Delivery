@@ -1,0 +1,66 @@
+.orders-panel {
+  background: #111827;
+}
+
+.orders-form {
+  background: #1F2937;
+}
+
+.order-product {
+  background: #111827;
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.order-card {
+  background: #1F2937;
+}
+
+.order-status {
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.orders-button {
+  background: #2563EB;
+}
+
+.status-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.status-btn {
+  border: none;
+  padding: 10px;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+}
+
+.pending {
+  background: #6B7280;
+}
+
+.preparing {
+  background: #F59E0B;
+}
+
+.on-the-way {
+  background: #2563EB;
+}
+
+.delivered {
+  background: #10B981;
+}
+
+.cancelled {
+  background: #EF4444;
+}
+
+.delete-btn {
+  background: #7F1D1D;
+}

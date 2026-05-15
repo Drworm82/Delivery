@@ -1,0 +1,30 @@
+.products-panel {
+  background: #0F172A;
+}
+
+.products-form {
+  background: #1E293B;
+}
+
+.product-card {
+  background: #1E293B;
+}
+
+.products-button {
+  background: #10B981;
+}
+
+.stock-ok {
+  color: #10B981;
+  font-weight: bold;
+}
+
+.stock-low {
+  color: #F59E0B;
+  font-weight: bold;
+}
+
+.stock-empty {
+  color: #EF4444;
+  font-weight: bold;
+}
