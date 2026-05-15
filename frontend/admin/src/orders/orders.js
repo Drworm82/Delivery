@@ -1,11 +1,12 @@
 import { api } from '../shared/api'
+import { authFetch } from '../auth'
 
 /* =========================================
    API FUNCTIONS FOR ORDERS
 ========================================= */
 
 export async function loadOrders() {
-  return api('/orders')
+  return authFetch('/orders')
 }
 
 export async function createOrder(data) {
@@ -16,14 +17,14 @@ export async function createOrder(data) {
 }
 
 export async function updateOrderStatus(orderId, status) {
-  return api(`/orders/${orderId}/status`, {
+  return authFetch(`/orders/${orderId}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   })
 }
 
 export async function deleteOrder(orderId) {
-  return api(`/orders/${orderId}`, {
+  return authFetch(`/orders/${orderId}`, {
     method: 'DELETE',
   })
 }

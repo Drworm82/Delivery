@@ -37,6 +37,20 @@ import {
 import Monitoring
   from './monitoring/Monitoring'
 
+
+/* #########################################################
+   03b. IMPORTS AUTH
+######################################################### */
+
+import {
+  getToken,
+  setToken,
+  getCurrentUser,
+  setCurrentUser,
+  authFetch,
+} from './auth'
+
+
 /* #########################################################
    04. ROOT APP
 ######################################################### */
@@ -132,6 +146,9 @@ const STATUS_CONFIG = {
 let isTyping = false
 
 let lastOrderCount = 0
+
+let currentUser = getCurrentUser()
+let isLoggedIn = !!getToken()
 
 
 /* #########################################################
@@ -525,6 +542,96 @@ async function handleDeleteOrder(
 
 
 /* #########################################################
+   15b. RENDER LOGIN
+######################################################### */
+
+function renderLoginView() {
+
+  return `
+
+    <div style="
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      min-height:80vh;
+    ">
+
+      <div
+        class="form-card"
+
+        style="
+          width:360px;
+          background:#1F2937;
+          text-align:center;
+        "
+      >
+
+        <h2 style="
+          color:white;
+          margin-bottom:20px;
+        ">
+          🛒 Tiendita Admin
+        </h2>
+
+        <p style="
+          color:#9CA3AF;
+          margin-bottom:24px;
+        ">
+          Inicia sesión para administrar
+        </p>
+
+        <div
+          id="loginError"
+
+          style="
+            color:#EF4444;
+            margin-bottom:12px;
+            display:none;
+          "
+        ></div>
+
+        <form id="loginForm">
+
+          <input
+            class="input"
+            type="email"
+            id="loginEmail"
+            placeholder="Email"
+            required
+          >
+
+          <input
+            class="input"
+            type="password"
+            id="loginPassword"
+            placeholder="Contraseña"
+            required
+          >
+
+          <button
+            class="button"
+            style="
+              background:#2563EB;
+              width:100%;
+              padding:12px;
+              border-radius:8px;
+              margin-top:8px;
+            "
+          >
+            Iniciar Sesión
+          </button>
+
+        </form>
+
+      </div>
+
+    </div>
+
+  `
+}
+
+
+/* #########################################################
    16. RENDER TABS
 ######################################################### */
 
@@ -580,6 +687,49 @@ function renderTabs() {
       >
         🛑 Apagar
       </button>
+
+      ${isLoggedIn && currentUser
+        ? `
+          <span style="
+            margin-left:auto;
+            display:flex;
+            align-items:center;
+            gap:8px;
+            color:#9CA3AF;
+            font-size:14px;
+          ">
+            <span>
+              👤 ${currentUser.name}
+            </span>
+
+            <span style="
+              color:#6B7280;
+              font-size:12px;
+            ">
+              (${currentUser.role})
+            </span>
+
+            <button
+              onclick="
+                window.handleLogout()
+              "
+
+              style="
+                background:#374151;
+                border:none;
+                color:white;
+                padding:6px 12px;
+                border-radius:6px;
+                cursor:pointer;
+                font-size:13px;
+              "
+            >
+              Salir
+            </button>
+          </span>
+        `
+        : ''
+      }
 
     </div>
 
@@ -1261,6 +1411,101 @@ async function renderProductsView() {
 
 async function render() {
 
+  if (!isLoggedIn) {
+
+    document.title =
+      'Tiendita Admin - Login'
+
+    app.innerHTML =
+      renderLoginView()
+
+    const loginForm =
+      document.querySelector(
+        '#loginForm'
+      )
+
+    if (loginForm) {
+
+      loginForm.onsubmit =
+        async (e) => {
+
+          e.preventDefault()
+
+          const email =
+            document
+              .querySelector(
+                '#loginEmail'
+              ).value
+
+          const password =
+            document
+              .querySelector(
+                '#loginPassword'
+              ).value
+
+          try {
+
+            const res =
+              await fetch(
+                'http://192.168.1.86:3000/auth/login',
+                {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type':
+                      'application/json',
+                  },
+                  body:
+                    JSON.stringify({
+                      email,
+                      password,
+                    }),
+                }
+              )
+
+            if (!res.ok) {
+
+              throw new Error(
+                'Credenciales inválidas'
+              )
+            }
+
+            const data =
+              await res.json()
+
+            setToken(data.token)
+
+            setCurrentUser(
+              data.user
+            )
+
+            currentUser =
+              data.user
+
+            isLoggedIn = true
+
+            render()
+          }
+
+          catch (err) {
+
+            const errEl =
+              document
+                .getElementById(
+                  'loginError'
+                )
+
+            errEl.textContent =
+              err.message
+
+            errEl.style.display =
+              'block'
+          }
+        }
+    }
+
+    return
+  }
+
   let content = ''
 
   if (activeTab === 'orders') {
@@ -1337,18 +1582,24 @@ document
         return
       }
 
-      await fetch(
+      try {
 
-        'http://192.168.1.86:3000/shutdown',
+        await authFetch(
+          '/shutdown',
+          { method: 'POST' }
+        )
 
-        {
-          method: 'POST',
-        }
-      )
+        alert(
+          'Sistema apagándose'
+        )
+      }
 
-      alert(
-        'Sistema apagándose'
-      )
+      catch (err) {
+
+        alert(
+          'Error: ' + err.message
+        )
+      }
     })
 
   const orderForm =
@@ -1493,47 +1744,115 @@ async function checkNewOrders() {
 
 
 /* #########################################################
-   23. AUTO REFRESH
+   24. HANDLE LOGOUT
 ######################################################### */
 
-setInterval(async () => {
-
-  if (isTyping) {
-
-    console.log(
-      '⌨️ Usuario escribiendo'
-    )
-
-    return
-  }
-
-  console.log(
-    '🔄 Auto refresh'
+window.handleLogout = () => {
+  localStorage.removeItem(
+    'tiendita_admin_token'
   )
-
-  await render()
-
-  await checkNewOrders()
-
-}, 10000)
+  localStorage.removeItem(
+    'tiendita_admin_user'
+  )
+  window.location.reload()
+}
 
 
 /* #########################################################
-   24. START APP
+   25. START APP
 ######################################################### */
 
-render()
+async function init() {
+
+  const token = getToken()
+
+  if (token) {
+
+    try {
+
+      const user =
+        await authFetch(
+          '/auth/profile'
+        )
+
+      const stored =
+        getCurrentUser()
+
+      if (stored) {
+
+        currentUser =
+          stored
+
+        isLoggedIn = true
+      }
+
+      else {
+
+        currentUser =
+          user
+
+        setCurrentUser(
+          user
+        )
+
+        isLoggedIn = true
+      }
+    }
+
+    catch {
+
+      localStorage.removeItem(
+        'tiendita_admin_token'
+      )
+
+      localStorage.removeItem(
+        'tiendita_admin_user'
+      )
+
+      currentUser =
+        null
+
+      isLoggedIn = false
+    }
+  }
+
+  render()
+
+  setInterval(async () => {
+
+    if (isTyping) {
+
+      console.log(
+        '⌨️ Usuario escribiendo'
+      )
+
+      return
+    }
+
+    if (!isLoggedIn) {
+
+      return
+    }
+
+    console.log(
+      '🔄 Auto refresh'
+    )
+
+    await render()
+
+    await checkNewOrders()
+
+  }, 10000)
+}
+
+init()
 
 window.showLogs = async (service) => {
 
-  const response =
-    await fetch(
-
-      `http://192.168.1.86:3000/logs/${service}`
-    )
-
   const data =
-    await response.json()
+    await authFetch(
+      `/logs/${service}`
+    )
 
   const logs =
     data.logs || 'No logs'
