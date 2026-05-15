@@ -109,6 +109,9 @@ export class AppController {
 
         driverStatus:
           driver?.status,
+
+        lastSeen:
+          new Date(),
       },
 
       create: {

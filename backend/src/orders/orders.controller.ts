@@ -61,17 +61,13 @@ export class OrdersController {
     return this.ordersService.updateStatus(id, body.status, req.user?.storeId ?? undefined)
   }
 
+  // TODO: Re-protect after proper DRIVER JWT auth implementation.
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
   update(
-    @Req() req: any,
     @Param('id') id: string,
     @Body() body: any,
   ) {
-    if (req.user?.role === 'SUPER_ADMIN') {
-      return this.ordersService.update(id, body)
-    }
-    return this.ordersService.update(id, body, req.user?.storeId ?? undefined)
+    return this.ordersService.update(id, body)
   }
 
   @Delete(':id')
