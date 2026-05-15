@@ -742,11 +742,35 @@ function renderTabs() {
 
 async function renderOrdersView() {
 
-  const products =
-    await loadProducts()
+  let products = []
+  let orders = []
 
-  const orders =
-    await loadOrders()
+  try {
+
+    products =
+      await loadProducts() || []
+
+    orders =
+      await loadOrders() || []
+  }
+
+  catch (err) {
+
+    console.error(
+      'Error loading orders:',
+      err
+    )
+  }
+
+  if (!Array.isArray(products)) {
+
+    products = []
+  }
+
+  if (!Array.isArray(orders)) {
+
+    orders = []
+  }
 
   return `
 
@@ -843,8 +867,15 @@ async function renderOrdersView() {
             order.status
           )
 
+        const items =
+          Array.isArray(
+            order.items
+          )
+            ? order.items
+            : []
+
         const totalWeight =
-          order.items.reduce(
+          items.reduce(
 
             (total, item) => {
 
@@ -926,7 +957,7 @@ async function renderOrdersView() {
                   : ''
                 }
 
-                ${order.interests?.length
+                ${Array.isArray(order.interests) && order.interests.length
                   ? `
 
                     <div style="
@@ -1127,8 +1158,26 @@ async function renderOrdersView() {
 
 async function renderProductsView() {
 
-  const products =
-    await loadProducts()
+  let products = []
+
+  try {
+
+    products =
+      await loadProducts() || []
+  }
+
+  catch (err) {
+
+    console.error(
+      'Error loading products:',
+      err
+    )
+  }
+
+  if (!Array.isArray(products)) {
+
+    products = []
+  }
 
   return `
 
@@ -1508,23 +1557,57 @@ async function render() {
 
   let content = ''
 
-  if (activeTab === 'orders') {
+  try {
 
-    content =
-      await renderOrdersView()
+    if (activeTab === 'orders') {
+
+      content =
+        await renderOrdersView()
+    }
+
+    else if (
+      activeTab === 'products'
+    ) {
+
+      content =
+        await renderProductsView()
+    }
+
+    else if (
+      activeTab === 'monitoring'
+    ) {
+
+      content =
+        await Monitoring()
+    }
   }
 
-  if (activeTab === 'products') {
+  catch (err) {
 
-    content =
-      await renderProductsView()
+    console.error(
+      'Render error:',
+      err
+    )
+
+    content = `
+
+      <div style="
+        padding:40px;
+        text-align:center;
+        color:#EF4444;
+      ">
+        Error al cargar vista.
+        Recargando...
+      </div>
+    `
+
+    setTimeout(
+      () => window.location.reload(),
+      2000
+    )
+
+    isLoggedIn = false
   }
-
-if (activeTab === 'monitoring') {
-
-  content =
-    await Monitoring()
-}
 
   app.innerHTML = `
 
@@ -1656,8 +1739,27 @@ window.editProduct =
 
   async (productId) => {
 
-    const products =
-      await loadProducts()
+    let products
+
+    try {
+
+      products =
+        await loadProducts()
+    }
+
+    catch (err) {
+
+      console.error(err)
+
+      return
+    }
+
+    if (
+      !Array.isArray(products)
+    ) {
+
+      return
+    }
 
     const product =
       products.find(
@@ -1677,8 +1779,27 @@ window.toggleProduct =
 
   async (productId) => {
 
-    const products =
-      await loadProducts()
+    let products
+
+    try {
+
+      products =
+        await loadProducts()
+    }
+
+    catch (err) {
+
+      console.error(err)
+
+      return
+    }
+
+    if (
+      !Array.isArray(products)
+    ) {
+
+      return
+    }
 
     const product =
       products.find(
@@ -1718,8 +1839,30 @@ function playNotificationSound() {
 
 async function checkNewOrders() {
 
-  const orders =
-    await loadOrders()
+  let orders
+
+  try {
+
+    orders =
+      await loadOrders()
+  }
+
+  catch (err) {
+
+    console.error(
+      'Error checking new orders:',
+      err
+    )
+
+    return
+  }
+
+  if (
+    !Array.isArray(orders)
+  ) {
+
+    return
+  }
 
   if (lastOrderCount === 0) {
 
