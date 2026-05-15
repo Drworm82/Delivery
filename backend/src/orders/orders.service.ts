@@ -14,9 +14,12 @@ export class OrdersService {
 
   /* #########################################################
      CREATE
-  ######################################################### */
+   ######################################################### */
 
-  async create(data: any) {
+  async create(
+    data: any,
+    storeId?: string,
+  ) {
 
     if (!data.items?.length) {
 
@@ -32,16 +35,23 @@ export class OrdersService {
           item.productId
       )
 
+    const productWhere: any = {
+
+      id: {
+
+        in: productIds,
+      },
+    }
+
+    if (storeId) {
+
+      productWhere.storeId = storeId
+    }
+
     const products =
       await this.prisma.product.findMany({
 
-        where: {
-
-          id: {
-
-            in: productIds,
-          },
-        },
+        where: productWhere,
       })
 
     let total = 0
@@ -122,6 +132,10 @@ export class OrdersService {
 
             ).toString(),
 
+          ...(storeId && {
+            storeId,
+          }),
+
           items: {
 
             create:
@@ -161,11 +175,22 @@ export class OrdersService {
 
   /* #########################################################
      FIND ALL
-  ######################################################### */
+   ######################################################### */
 
-  async findAll() {
+  async findAll(
+    storeId?: string,
+  ) {
+
+    const where: any = {}
+
+    if (storeId) {
+
+      where.storeId = storeId
+    }
 
     return this.prisma.order.findMany({
+
+      where,
 
       include: {
 
@@ -195,20 +220,18 @@ export class OrdersService {
   async addInterest(
     orderId: string,
     data: any,
+    storeId?: string,
   ) {
+
+    const where: any = { orderId, driverId: data.driverId }
+
+    if (storeId) {
+      where.storeId = storeId
+    }
 
     const existingInterest =
 
-      await this.prisma.orderInterest.findFirst({
-
-        where: {
-
-          orderId,
-
-          driverId:
-            data.driverId,
-        },
-      })
+      await this.prisma.orderInterest.findFirst({ where })
 
     if (existingInterest) {
 
@@ -229,6 +252,8 @@ export class OrdersService {
 
         driverVehicle:
           data.driverVehicle,
+
+        ...(storeId && { storeId }),
       },
     })
   }
@@ -240,14 +265,18 @@ export class OrdersService {
   async updateStatus(
     id: string,
     status: string,
+    storeId?: string,
   ) {
+
+    const where: any = { id }
+
+    if (storeId) {
+      where.storeId = storeId
+    }
 
     return this.prisma.order.update({
 
-      where: {
-
-        id,
-      },
+      where,
 
       data: {
 
@@ -263,14 +292,18 @@ export class OrdersService {
   async update(
     id: string,
     data: any,
+    storeId?: string,
   ) {
+
+    const where: any = { id }
+
+    if (storeId) {
+      where.storeId = storeId
+    }
 
     return this.prisma.order.update({
 
-      where: {
-
-        id,
-      },
+      where,
 
       data,
     })
@@ -280,16 +313,18 @@ export class OrdersService {
      DELETE
   ######################################################### */
 
-  async remove(id: string) {
+  async remove(
+    id: string,
+    storeId?: string,
+  ) {
 
-    await this.prisma.orderInterest.deleteMany({
+    const where: any = { orderId: id }
 
-      where: {
+    if (storeId) {
+      where.storeId = storeId
+    }
 
-        orderId:
-          id,
-      },
-    })
+    await this.prisma.orderInterest.deleteMany({ where })
 
     await this.prisma.orderItem.deleteMany({
 
@@ -300,12 +335,15 @@ export class OrdersService {
       },
     })
 
+    const orderWhere: any = { id }
+
+    if (storeId) {
+      orderWhere.storeId = storeId
+    }
+
     return this.prisma.order.delete({
 
-      where: {
-
-        id,
-      },
+      where: orderWhere,
     })
   }
 }

@@ -2,10 +2,12 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common'
 
 import type { Response } from 'express'
@@ -18,7 +20,11 @@ import {
 
 } from 'child_process'
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, UserRole } from '@prisma/client'
+
+import { JwtAuthGuard } from './auth/guard/jwt-auth.guard'
+import { RolesGuard } from './auth/guard/roles.guard'
+import { Roles } from './auth/decorator/roles.decorator'
 
 @Controller()
 export class AppController {
@@ -228,7 +234,9 @@ export class AppController {
      SHUTDOWN
   ############################################## */
 
-    @Post('restart/:service')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('restart/:service')
 restartService(
   @Param('service')
   service: string,
@@ -263,6 +271,8 @@ restartService(
       service,
   }
 }
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.SUPER_ADMIN)
 @Get('logs/:service')
 getLogs(
 
@@ -318,8 +328,15 @@ getLogs(
     }
   }
 }
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.SUPER_ADMIN)
 @Post('shutdown')
 shutdown() {
+  // TODO: Re-enable only after hardened auth and confirmation flow exist.
+  throw new HttpException(
+    { message: 'Shutdown endpoint temporarily disabled for safety' },
+    503,
+  )
 
   exec(
     'sudo /usr/sbin/shutdown now'
@@ -330,6 +347,8 @@ shutdown() {
   }
 }
 
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.SUPER_ADMIN)
 @Post('deploy/backend')
 deployBackend() {
 

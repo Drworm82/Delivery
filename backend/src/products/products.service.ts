@@ -17,11 +17,22 @@ export class ProductsService {
 
   /* #########################################################
      FIND ALL PRODUCTS
-  ######################################################### */
+   ######################################################### */
 
-  async findAll() {
+  async findAll(
+    storeId?: string,
+  ) {
+
+    const where: any = {}
+
+    if (storeId) {
+
+      where.storeId = storeId
+    }
 
     return this.prisma.product.findMany({
+
+      where,
 
       orderBy: {
 
@@ -33,11 +44,13 @@ export class ProductsService {
 
   /* #########################################################
      CREATE PRODUCT
-  ######################################################### */
+   ######################################################### */
 
   async create(
 
     data: CreateProductDto,
+
+    storeId?: string,
   ) {
 
     return this.prisma.product.create({
@@ -83,26 +96,41 @@ export class ProductsService {
 
         imageUrl:
           data.imageUrl,
+
+        /* ###################################################
+           TENANT
+        ################################################### */
+
+        ...(storeId && {
+          storeId,
+        }),
       },
     })
   }
 
   /* #########################################################
      UPDATE PRODUCT
-  ######################################################### */
+   ######################################################### */
 
   async update(
 
     id: string,
 
     data: UpdateProductDto,
+
+    storeId?: string,
   ) {
+
+    const where: any = { id }
+
+    if (storeId) {
+
+      where.storeId = storeId
+    }
 
     return this.prisma.product.update({
 
-      where: {
-        id,
-      },
+      where,
 
       data: {
 
@@ -175,15 +203,23 @@ export class ProductsService {
 
   /* #########################################################
      DELETE PRODUCT
-  ######################################################### */
+   ######################################################### */
 
-  async delete(id: string) {
+  async delete(
+    id: string,
+    storeId?: string,
+  ) {
+
+    const where: any = { id }
+
+    if (storeId) {
+
+      where.storeId = storeId
+    }
 
     return this.prisma.product.delete({
 
-      where: {
-        id,
-      },
+      where,
     })
   }
 }

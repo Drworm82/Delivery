@@ -6,7 +6,11 @@ import {
   Param,
   Patch,
   Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common'
+
+import { JwtAuthGuard } from '../auth/guard/jwt-auth.guard'
 
 import { OrdersService } from './orders.service'
 
@@ -26,9 +30,14 @@ export class OrdersController {
   }
 
   @Get()
-  findAll() {
-
-    return this.ordersService.findAll()
+  @UseGuards(JwtAuthGuard)
+  findAll(
+    @Req() req: any,
+  ) {
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.ordersService.findAll()
+    }
+    return this.ordersService.findAll(req.user?.storeId ?? undefined)
   }
 
   @Post(':id/interests')
@@ -46,38 +55,40 @@ export class OrdersController {
   }
 
   @Patch(':id/status')
+  @UseGuards(JwtAuthGuard)
   updateStatus(
-
+    @Req() req: any,
     @Param('id') id: string,
-
     @Body() body: any,
   ) {
-
-    return this.ordersService.updateStatus(
-      id,
-      body.status,
-    )
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.ordersService.updateStatus(id, body.status)
+    }
+    return this.ordersService.updateStatus(id, body.status, req.user?.storeId ?? undefined)
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard)
   update(
-
+    @Req() req: any,
     @Param('id') id: string,
-
     @Body() body: any,
   ) {
-
-    return this.ordersService.update(
-      id,
-      body,
-    )
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.ordersService.update(id, body)
+    }
+    return this.ordersService.update(id, body, req.user?.storeId ?? undefined)
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
   remove(
+    @Req() req: any,
     @Param('id') id: string,
   ) {
-
-    return this.ordersService.remove(id)
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.ordersService.remove(id)
+    }
+    return this.ordersService.remove(id, req.user?.storeId ?? undefined)
   }
 }

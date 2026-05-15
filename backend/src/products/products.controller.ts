@@ -1,5 +1,4 @@
 import {
-
   Body,
   Controller,
   Delete,
@@ -7,8 +6,11 @@ import {
   Patch,
   Param,
   Post,
-
+  Req,
+  UseGuards,
 } from '@nestjs/common'
+
+import { JwtAuthGuard } from '../auth/guard/jwt-auth.guard'
 
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -24,19 +26,25 @@ export class ProductsController {
   }
 
   @Post()
-  async create(@Body() data: CreateProductDto) {
-    return this.productsService.create(data);
+  @UseGuards(JwtAuthGuard)
+  async create(@Req() req: any, @Body() data: CreateProductDto) {
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.productsService.create(data)
+    }
+    return this.productsService.create(data, req.user?.storeId ?? undefined)
   }
 
   @Patch(':id')
+  @UseGuards(JwtAuthGuard)
   async update(
+    @Req() req: any,
     @Param('id') id: string,
     @Body() data: UpdateProductDto,
   ) {
-    return this.productsService.update(
-      id,
-      data,
-    )
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.productsService.update(id, data)
+    }
+    return this.productsService.update(id, data, req.user?.storeId ?? undefined)
   }
 
   /* #########################################################
@@ -44,12 +52,15 @@ export class ProductsController {
   ######################################################### */
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
   async delete(
-
+    @Req() req: any,
     @Param('id')
     id: string,
   ) {
-
-    return this.productsService.delete(id)
+    if (req.user?.role === 'SUPER_ADMIN') {
+      return this.productsService.delete(id)
+    }
+    return this.productsService.delete(id, req.user?.storeId ?? undefined)
   }
 }
