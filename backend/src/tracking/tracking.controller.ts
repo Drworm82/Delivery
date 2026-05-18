@@ -1,7 +1,14 @@
-import { Controller, Get, Header, NotFoundException, Param } from '@nestjs/common'
+import { Controller, Get, Param, Res } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { TrackingService } from './tracking.service'
 
+/**
+ * @deprecated
+ * This controller exists only for backward‑compatibility.
+ * The public tracking endpoint has been moved to `/orders/tracking/:token`.
+ * All requests to `/track/:token` are now permanently redirected (HTTP 301)
+ * to the canonical endpoint.
+ */
 @Controller('track')
 @Throttle({ default: { limit: 60, ttl: 300000 } })
 export class TrackingController {
@@ -13,14 +20,9 @@ export class TrackingController {
   }
 
   @Get(':token')
-  @Header('content-type', 'text/html; charset=utf-8')
-  async trackingPage(@Param('token') token: string) {
-    try {
-      await this.trackingService.getTrackingData(token)
-    } catch {
-      return this.renderErrorPage()
-    }
-    return this.renderTrackingPage(token)
+  async redirect(@Param('token') token: string, @Res() res: any) {
+    // Temporary compatibility: redirect to the canonical tracking endpoint
+    return res.redirect(301, `/orders/tracking/${token}`)
   }
 
   private renderTrackingPage(token: string) {
