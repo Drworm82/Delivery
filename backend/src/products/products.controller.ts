@@ -21,7 +21,11 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  async findAll() {
+  @UseGuards(JwtAuthGuard)
+  async findAll(@Req() req: any) {
+    if (req.user?.role === 'STORE_ADMIN') {
+      return this.productsService.findAll(req.user.storeId)
+    }
     return this.productsService.findAll();
   }
 

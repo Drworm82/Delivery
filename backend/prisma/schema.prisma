@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 enum UserRole {
@@ -20,11 +21,42 @@ model Order {
   total         Float
   status        String
   createdAt     DateTime        @default(now())
+  updatedAt     DateTime?       @updatedAt
   driverId      String?
   driverName    String?
   driverVehicle String?
-  pickupCode    String?
-  storeId       String?
+  pickupCode            String?
+  deliveryCode          String?
+  deliveryCodeVerified  Boolean   @default(false)
+  storeId               String?
+  deliveryFeeBase       Float     @default(0)
+  deliveryFeeDistance   Float     @default(0)
+  deliveryFeeWeight     Float     @default(0)
+  deliveryDistanceKm    Float     @default(0)
+  deliveryWeightKg      Float     @default(0)
+  deliveryFeeTotal      Float     @default(0)
+  driverCancelReason   String?
+  driverCancelNotes    String?
+  driverCancelledAt    DateTime?
+  claimedAt            DateTime?
+  pickedUpAt           DateTime?
+  deliveredAt          DateTime?
+  cancelledAt          DateTime?
+  customerPhone           String?
+  deliveryInstructions    String?
+  deliveryLatitude        Float?
+  deliveryLongitude       Float?
+  driverLatitude          Float?
+  driverLongitude         Float?
+  lastDriverLocationAt DateTime?
+  estimatedDeliveryMinutes  Int?
+  actualDeliveryMinutes     Int?
+  paymentMethod         String?   @default("cash")
+  trackingToken         String?   @unique
+  trackingEnabled       Boolean?  @default(true)
+  deliveredTo           String?
+  failedDeliveryCodeAttempts Int? @default(0)
+  lastFailedDeliveryCodeAt DateTime?
   interests     OrderInterest[]
   items         OrderItem[]
 }
@@ -37,6 +69,8 @@ model OrderInterest {
   orderId       String
   storeId       String?
   createdAt     DateTime @default(now())
+  priorityBoostUntil DateTime?
+  priorityReason     String?
   Order         Order    @relation(fields: [orderId], references: [id])
 }
 
@@ -83,13 +117,93 @@ model StoreStatus {
   createdAt     DateTime @default(now())
 }
 
+model AuditLog {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  actorUserId String?
+  actorRole   String?
+  action      String
+  entityType  String?
+  entityId    String?
+  metadata    Json?
+}
+
+model SupportNote {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  orderId      String?
+  storeId      String?
+  authorUserId String?
+  note         String
+}
+
+model StoreDriverAccess {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  storeId     String
+  driverId    String
+
+  status      String   // approved | blocked | revoked (pending reserved for future)
+
+  approvedAt  DateTime?
+  blockedAt   DateTime?
+  revokedAt   DateTime?
+  approvedByUserId String?
+
+  completedOrders Int    @default(0)
+  cancelledOrders Int    @default(0)
+  incidentCount   Int    @default(0)
+  lastActivityAt  DateTime?
+
+  notes       String?
+
+  @@unique([storeId, driverId])
+}
+
+model StoreConfig {
+  id          String   @id @default(cuid())
+  storeId     String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  baseDeliveryFee       Float?
+  feePerKm              Float?
+  feePerKg              Float?
+  maxDeliveryDistanceKm Float?
+  maxActiveDeliveries   Int?
+
+  acceptsCash  Boolean? @default(true)
+  acceptsCard  Boolean? @default(false)
+
+  latitude     Float?
+  longitude    Float?
+
+  opensAt     String?
+  closesAt    String?
+  activeDays  String?
+}
+
 model User {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  name      String
-  password  String
-  role      UserRole
-  storeId   String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String
+  password    String
+  role        UserRole
+  phone       String?
+  vehicle     String?
+  maxWeightKg Float?
+  isAvailable Boolean   @default(true)
+  pauseReason String?
+  storeId     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lastActiveAt DateTime?
+  lastAvailabilityToggleAt DateTime?
+  availabilityToggleCount Int? @default(0)
+  lastClaimAt DateTime?
+  lastDriverCancelAt DateTime?
+  recentClaimCancelCount Int? @default(0)
+  claimCancelWindowStart DateTime?
 }

@@ -56,10 +56,15 @@ export class JwtStrategy
     }
 
     return {
-      id: payload.sub,
-      email: payload.email,
-      role: payload.role,
-      storeId: payload.storeId,
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      storeId: user.storeId,
+      vehicle: user.vehicle,
+      isAvailable: user.isAvailable,
+      pauseReason: user.pauseReason ?? undefined,
+      maxWeightKg: user.maxWeightKg ?? undefined,
     }
   }
 }

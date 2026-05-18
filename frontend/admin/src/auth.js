@@ -34,13 +34,31 @@ export function setCurrentUser(user) {
 }
 
 export async function authFetch(path, options = {}) {
+  if (!navigator.onLine) {
+    throw new Error('Sin conexión a internet')
+  }
+
   const token = getToken()
   const headers = { 'Content-Type': 'application/json', ...options.headers }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers })
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20000)
+  const opts = { ...options, headers, signal: controller.signal }
+
+  let res
+  try {
+    res = await fetch(`${API_URL}${path}`, opts)
+  } catch (err) {
+    clearTimeout(timeout)
+    if (err.name === 'AbortError') {
+      throw new Error('La solicitud tardó demasiado, intenta de nuevo')
+    }
+    throw new Error('Error de conexión: ' + err.message)
+  }
+  clearTimeout(timeout)
 
   if (res.status === 401) {
     clearToken()

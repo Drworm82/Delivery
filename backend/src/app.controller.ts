@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common'
@@ -25,10 +26,15 @@ import { PrismaClient, UserRole } from '@prisma/client'
 import { JwtAuthGuard } from './auth/guard/jwt-auth.guard'
 import { RolesGuard } from './auth/guard/roles.guard'
 import { Roles } from './auth/decorator/roles.decorator'
+import { AuditService } from './audit/audit.service'
 
 @Controller()
 export class AppController {
   prisma = new PrismaClient()
+
+  constructor(
+    private audit: AuditService,
+  ) {}
 
   /* ##############################################
      ROOT
@@ -164,6 +170,8 @@ export class AppController {
      STORES
   ############################################## */
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
   @Get('stores')
   async stores() {
 
@@ -240,137 +248,279 @@ export class AppController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)
   @Post('restart/:service')
-restartService(
-  @Param('service')
-  service: string,
-) {
-
-  const allowed = [
-
-    'backend',
-    'admin',
-    'driver',
-  ]
-
-  if (
-    !allowed.includes(service)
+  async restartService(
+    @Param('service')
+    service: string,
   ) {
 
-    return {
-      ok: false,
-      error: 'Invalid service',
-    }
-  }
+    const allowed = [
 
-  exec(
-    `pm2 restart ${service}`
-  )
+      'backend',
+      'admin',
+      'driver',
+      'support',
+    ]
 
-  return {
+    if (
+      !allowed.includes(service)
+    ) {
 
-    ok: true,
-
-    restarted:
-      service,
-  }
-}
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.SUPER_ADMIN)
-@Get('logs/:service')
-getLogs(
-
-  @Param('service')
-  service: string,
-) {
-
-  const allowed = [
-
-    'backend',
-    'admin',
-    'driver',
-  ]
-
-  if (
-    !allowed.includes(service)
-  ) {
-
-    return {
-      ok: false,
-      error: 'Invalid service',
-    }
-  }
-
-  try {
-
-    const logs = execSync(
-
-      `pm2 logs ${service} --lines 30 --nostream`,
-
-      {
-        encoding: 'utf8',
+      return {
+        ok: false,
+        error: 'Invalid service',
       }
+    }
+
+    exec(
+      `pm2 restart ${service}`
     )
+
+    this.audit.log({
+
+      action: 'service_restarted',
+      entityType: 'service',
+      entityId: service,
+      metadata: {
+        service,
+        timestamp:
+          new Date().toISOString(),
+      },
+    })
 
     return {
 
       ok: true,
 
-      service,
+      restarted:
+        service,
+    }
+  }
 
-      logs,
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('logs/:service')
+  getLogs(
+
+    @Param('service')
+    service: string,
+  ) {
+
+    const allowed = [
+
+      'backend',
+      'admin',
+      'driver',
+      'support',
+    ]
+
+    if (
+      !allowed.includes(service)
+    ) {
+
+      return {
+        ok: false,
+        error: 'Invalid service',
+      }
     }
 
-  } catch (err: any) {
+    try {
+
+      const logs = execSync(
+
+        `pm2 logs ${service} --lines 30 --nostream`,
+
+        {
+          encoding: 'utf8',
+        }
+      )
+
+      return {
+
+        ok: true,
+
+        service,
+
+        logs,
+      }
+
+    } catch (err: any) {
+
+      return {
+
+        ok: false,
+
+        error:
+          err.message,
+      }
+    }
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('shutdown')
+  shutdown() {
+    // TODO: Re-enable only after hardened auth and confirmation flow exist.
+    throw new HttpException(
+      { message: 'Shutdown endpoint temporarily disabled for safety' },
+      503,
+    )
+
+    exec(
+      'sudo /usr/sbin/shutdown now'
+    )
 
     return {
-
-      ok: false,
-
-      error:
-        err.message,
+      success: true,
     }
   }
-}
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.SUPER_ADMIN)
-@Post('shutdown')
-shutdown() {
-  // TODO: Re-enable only after hardened auth and confirmation flow exist.
-  throw new HttpException(
-    { message: 'Shutdown endpoint temporarily disabled for safety' },
-    503,
-  )
 
-  exec(
-    'sudo /usr/sbin/shutdown now'
-  )
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('deploy/backend')
+  async deployBackend() {
 
-  return {
-    success: true,
-  }
-}
+    exec(
 
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.SUPER_ADMIN)
-@Post('deploy/backend')
-deployBackend() {
-
-  exec(
-
-    `
+      `
 cd /srv/tiendita/backend && \
 git pull && \
 npm install && \
 npx prisma generate && \
 pm2 restart backend
-    `
-  )
+      `
+    )
 
-  return {
+    this.audit.log({
 
-    ok: true,
+      action: 'deploy_backend',
+      entityType: 'service',
+      entityId: 'backend',
+      metadata: {
+        timestamp:
+          new Date().toISOString(),
+      },
+    })
 
-    deploy: 'started',
+    return {
+
+      ok: true,
+
+      deploy: 'started',
+    }
   }
-}
+
+  /* ##############################################
+     VERSION
+  ############################################## */
+
+  @Get('version')
+  getVersion() {
+
+    return {
+
+      hash:
+        process.env.GIT_HASH
+        || 'dev',
+
+      buildTime:
+        process.env.BUILD_TIME
+        || new Date().toISOString(),
+
+      environment:
+        process.env.NODE_ENV
+        || 'development',
+    }
+  }
+
+  /* ##############################################
+     AUDIT LOGS
+  ############################################## */
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('audit-logs')
+  async getAuditLogs() {
+
+    const logs =
+      await this.prisma.auditLog.findMany({
+
+        orderBy: {
+          createdAt: 'desc',
+        },
+
+        take: 100,
+      })
+
+    return logs
+  }
+
+  /* ##############################################
+     SUPPORT NOTES
+  ############################################## */
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('support-notes')
+  async createSupportNote(
+    @Body() body: { orderId?: string; storeId?: string; note: string },
+    @Req() req: any,
+  ) {
+
+    if (!body.note?.trim()) {
+
+      return {
+        ok: false,
+        error: 'Note is required',
+      }
+    }
+
+    const note =
+      await this.prisma.supportNote.create({
+
+        data: {
+
+          orderId:
+            body.orderId ?? null,
+
+          storeId:
+            body.storeId ?? null,
+
+          authorUserId:
+            req.user?.id ?? null,
+
+          note: body.note.trim(),
+        },
+      })
+
+    return note
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('support-notes')
+  async getSupportNotes(
+    @Query('orderId')
+    orderId?: string,
+  ) {
+
+    const where: any = {}
+
+    if (orderId) {
+      where.orderId = orderId
+    }
+
+    const notes =
+      await this.prisma.supportNote.findMany({
+
+        where,
+
+        orderBy: {
+          createdAt: 'desc',
+        },
+
+        take: 100,
+      })
+
+    return notes
+  }
 }

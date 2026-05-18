@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -9,8 +10,10 @@ import { JwtService } from '@nestjs/jwt'
 import * as bcrypt from 'bcrypt'
 
 import { PrismaService } from '../prisma/prisma.service'
+import { AuditService } from '../audit/audit.service'
 
 import { RegisterDto } from './dto/register.dto'
+import { RegisterDriverDto } from './dto/register-driver.dto'
 import { LoginDto } from './dto/login.dto'
 
 import { UserRole } from '@prisma/client'
@@ -23,6 +26,7 @@ export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
+    private audit: AuditService,
   ) {}
 
   /* #########################################################
@@ -47,25 +51,11 @@ export class AuthService {
     }
 
     /* -----------------------------------------------------
-       Role safety: public registration cannot create
-       SUPER_ADMIN
+       Public registration always creates STORE_ADMIN.
+       DRIVER and SUPER_ADMIN must use dedicated flows.
     ----------------------------------------------------- */
 
-    let role = dto.role ?? UserRole.STORE_ADMIN
-
-    if (role === UserRole.SUPER_ADMIN) {
-
-      role = UserRole.STORE_ADMIN
-    }
-
-    if (
-      role !== UserRole.DRIVER
-      &&
-      role !== UserRole.STORE_ADMIN
-    ) {
-
-      role = UserRole.STORE_ADMIN
-    }
+    const role = UserRole.STORE_ADMIN
 
     /* -----------------------------------------------------
        Hash password
@@ -103,6 +93,10 @@ export class AuthService {
         name: user.name,
         role: user.role,
         storeId: user.storeId,
+        vehicle: user.vehicle,
+        isAvailable: user.isAvailable,
+        pauseReason: user.pauseReason ?? undefined,
+        maxWeightKg: user.maxWeightKg ?? undefined,
       },
       token,
     }
@@ -152,9 +146,162 @@ export class AuthService {
         name: user.name,
         role: user.role,
         storeId: user.storeId,
+        vehicle: user.vehicle,
+        isAvailable: user.isAvailable,
+        pauseReason: user.pauseReason ?? undefined,
+        maxWeightKg: user.maxWeightKg ?? undefined,
       },
       token,
     }
+  }
+
+  /* #########################################################
+     REGISTER DRIVER
+  ######################################################### */
+
+  async registerDriver(dto: RegisterDriverDto) {
+
+    const existing =
+      await this.prisma.user.findUnique({
+
+        where: {
+          email: dto.email,
+        },
+      })
+
+    if (existing) {
+
+      throw new ConflictException(
+        'Email already registered',
+      )
+    }
+
+    const hashed =
+      await bcrypt.hash(
+        dto.password,
+        BCRYPT_ROUNDS,
+      )
+
+    const vehicle = dto.vehicle
+
+    const user =
+      await this.prisma.user.create({
+
+        data: {
+          email: dto.email,
+          name: dto.name,
+          password: hashed,
+          role: UserRole.DRIVER,
+          phone: dto.phone ?? null,
+          vehicle,
+          maxWeightKg:
+            dto.maxWeightKg
+            ?? (
+              vehicle.toLowerCase().includes('moto')
+                ? 80
+                : vehicle.toLowerCase().includes('auto')
+                  ? 300
+                  : vehicle.toLowerCase().includes('carga')
+                    ? 25
+                    : 8
+            ),
+        },
+      })
+
+    const token =
+      this.signToken(user)
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        storeId: user.storeId,
+        vehicle: user.vehicle,
+        isAvailable: user.isAvailable,
+        pauseReason: user.pauseReason ?? undefined,
+        maxWeightKg: user.maxWeightKg ?? undefined,
+      },
+      token,
+    }
+  }
+
+  /* #########################################################
+     UPDATE AVAILABILITY
+  ######################################################### */
+
+  async updateAvailability(
+    userId: string,
+    isAvailable: boolean,
+    pauseReason?: string,
+  ) {
+
+    const user =
+      await this.prisma.user.findUnique({
+
+        where: { id: userId },
+        select: {
+          lastAvailabilityToggleAt: true,
+          availabilityToggleCount: true,
+        },
+      })
+
+    /* -------------------------------------------------
+        Availability toggle cooldown:
+        If >= 5 toggles in the last 10 min, reject
+    ------------------------------------------------- */
+
+    const now = Date.now()
+    const lastToggle = user?.lastAvailabilityToggleAt
+    const toggleCount = user?.availabilityToggleCount ?? 0
+
+    if (lastToggle && (now - lastToggle.getTime()) < 600000) {
+
+      if (toggleCount >= 5) {
+
+        throw new BadRequestException(
+          'Demasiados cambios de disponibilidad. Espera 10 minutos.',
+        )
+      }
+    }
+
+    const result =
+      await this.prisma.user.update({
+
+        where: { id: userId },
+
+        data: {
+          isAvailable,
+          pauseReason: isAvailable ? null : (pauseReason ?? null),
+          lastActiveAt: new Date(),
+          lastAvailabilityToggleAt: new Date(),
+          availabilityToggleCount: lastToggle && (now - lastToggle.getTime()) < 600000
+            ? toggleCount + 1
+            : 1,
+        },
+
+        select: {
+          id: true,
+          isAvailable: true,
+          pauseReason: true,
+        },
+      })
+
+    this.audit.log({
+
+      actorUserId: userId,
+      actorRole: 'DRIVER',
+      action: 'availability_changed',
+      entityType: 'user',
+      entityId: userId,
+      metadata: {
+        isAvailable,
+        pauseReason: isAvailable ? null : (pauseReason ?? null),
+      },
+    })
+
+    return result
   }
 
   /* #########################################################

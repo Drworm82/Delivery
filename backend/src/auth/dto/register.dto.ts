@@ -1,12 +1,9 @@
 import {
   IsEmail,
-  IsEnum,
   IsOptional,
   IsString,
   MinLength,
 } from 'class-validator'
-
-import { UserRole } from '@prisma/client'
 
 export class RegisterDto {
 
@@ -19,10 +16,6 @@ export class RegisterDto {
 
   @IsString()
   name: string
-
-  @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole
 
   @IsOptional()
   @IsString()

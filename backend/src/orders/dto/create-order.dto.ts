@@ -1,6 +1,8 @@
 import {
   IsArray,
   IsInt,
+  IsNumber,
+  IsOptional,
   IsString,
   ValidateNested,
 } from 'class-validator';
@@ -19,8 +21,32 @@ export class CreateOrderDto {
   @IsString()
   customer: string;
 
+  @IsOptional()
+  @IsString()
+  customerPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  deliveryInstructions?: string;
+
   @IsString()
   address: string;
+
+  @IsOptional()
+  @IsNumber()
+  deliveryLatitude?: number;
+
+  @IsOptional()
+  @IsNumber()
+  deliveryLongitude?: number;
+
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  storeId?: string;
 
   @IsArray()
   @ValidateNested({ each: true })

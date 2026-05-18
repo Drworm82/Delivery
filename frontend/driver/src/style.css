@@ -162,15 +162,21 @@ body {
 .pickup-btn,
 .navigate-btn,
 .delivered-btn,
-#saveDriverBtn {
+#saveDriverBtn,
+.confirm-delivery-btn,
+.claim-btn {
 
-  min-height: 62px;
+  min-height: 72px;
 
-  font-size: 20px;
+  font-size: 22px;
+
+  letter-spacing: 0.5px;
 }
 
-input {
-  min-height: 58px;
+input,
+select {
+
+  min-height: 60px;
 }
 
 h1 {
@@ -185,6 +191,24 @@ h1 {
 
   margin-top: 0;
 }
+
+/* -------- Sunlight readability -------- */
+
+button {
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+
+.card {
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.45),
+    0 0 0 1px rgba(255,255,255,0.04);
+}
+
+strong {
+  font-size: 20px;
+}
+
+/* -------- Sticky action bottom bar -------- */
 
 .bottom-bar {
 
@@ -203,27 +227,27 @@ h1 {
       255,
       255,
       255,
-      0.08
+      0.12
     );
 
-  padding: 14px;
+  padding: 16px;
 
   padding-bottom:
     max(
-      14px,
+      16px,
       env(safe-area-inset-bottom)
     );
 
   display: flex;
 
-  gap: 12px;
+  gap: 14px;
 
   box-shadow:
-    0 -4px 20px rgba(
+    0 -6px 30px rgba(
       0,
       0,
       0,
-      0.35
+      0.5
     );
 }
 
@@ -231,11 +255,257 @@ h1 {
 
   margin: 0;
 
-  min-height: 62px;
+  min-height: 72px;
 }
+
+/* -------- Active order card with stronger visibility -------- */
 
 .active-order-card {
 
   border:
-    2px solid #2563eb;
+    3px solid #2563eb;
+
+  background:
+    linear-gradient(
+      135deg,
+      #1e293b 0%,
+      #111827 100%
+    );
+
+  box-shadow:
+    0 0 0 1px rgba(37, 99, 235, 0.3),
+    0 4px 24px rgba(37, 99, 235, 0.15);
+}
+
+/* -------- Delivery code input always visible -------- */
+
+.delivery-code-input {
+  font-size: 24px;
+  letter-spacing: 4px;
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.confirm-delivery-btn {
+  background: #059669;
+  font-size: 22px;
+  min-height: 72px;
+}
+
+/* -------- Claim button prominence -------- */
+
+.claim-btn {
+  background: #2563eb;
+  font-size: 22px;
+  min-height: 72px;
+}
+
+/* -------- Pickup button -------- */
+
+.pickup-btn {
+  font-size: 20px;
+}
+
+/* -------- High contrast status -------- */
+
+.status-active {
+  display: inline-block;
+  background: #065F46;
+  color: #6EE7B7;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.status-pending {
+  display: inline-block;
+  background: #78350F;
+  color: #FBBF24;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* -------- Offline banner -------- */
+
+.offline-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  background: #7F1D1D;
+  color: #FCA5A5;
+  text-align: center;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: bold;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+
+/* -------- Loading/disabled state -------- */
+
+.btn-pending {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.contact-strip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px;
+  background: #1F2937;
+  border-radius: 12px;
+}
+
+.contact-strip a,
+.contact-strip button {
+  flex: 0 1 auto;
+  min-height: 48px;
+  padding: 10px 16px;
+  font-size: 15px;
+  border-radius: 10px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-btn {
+  background: #059669;
+  color: white;
+}
+
+.copy-phone-btn {
+  background: #2563EB;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.instructions-text {
+  width: 100%;
+  color: #FDE68A;
+  font-size: 14px;
+  font-style: italic;
+  padding: 6px 0;
+}
+
+/* -------- Safety confirmation overlay -------- */
+
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9998;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.confirm-box {
+  background: #1F2937;
+  border-radius: 18px;
+  padding: 24px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  border: 1px solid #374151;
+}
+
+.confirm-box strong {
+  display: block;
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.confirm-actions button {
+  flex: 1;
+  min-height: 56px;
+  font-size: 17px;
+}
+
+.confirm-yes {
+  background: #2563EB;
+}
+
+.confirm-no {
+  background: #374151;
+}
+
+/* -------- Timer badges -------- */
+
+.timer-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: bold;
+  margin-top: 6px;
+}
+
+.timer-badge.warning {
+  background: #78350F;
+  color: #FBBF24;
+}
+
+.timer-badge.severe {
+  background: #7F1D1D;
+  color: #FCA5A5;
+}
+
+/* -------- Delivery attempt buttons -------- */
+
+.attempt-btn {
+  background: #D97706;
+  font-size: 16px;
+  min-height: 56px;
+}
+
+.unreachable-btn {
+  background: #7F1D1D;
+  font-size: 16px;
+  min-height: 56px;
+}
+
+/* -------- Pause reason picker -------- */
+
+.pause-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pause-option {
+  flex: 1;
+  min-width: 80px;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 13px;
+  border-radius: 10px;
+  background: #374151;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.pause-option.active {
+  background: #78350F;
+  border: 2px solid #F59E0B;
 }

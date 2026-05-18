@@ -1,4 +1,3 @@
-import { api } from '../shared/api'
 import { authFetch } from '../auth'
 
 /* =========================================
@@ -6,7 +5,7 @@ import { authFetch } from '../auth'
 ========================================= */
 
 export async function loadProducts() {
-  return api('/products')
+  return authFetch('/products')
 }
 
 export async function createProduct(data) {

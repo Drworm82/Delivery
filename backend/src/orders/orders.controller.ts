@@ -1,16 +1,25 @@
 import {
-  Body,
   Controller,
-  Delete,
   Get,
-  Param,
-  Patch,
   Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
   Req,
   UseGuards,
-} from '@nestjs/common'
+  BadRequestException,
+  ForbiddenException,
+  ConflictException,
+  Injectable,
+  NotFoundException, // <--- Agregar esto
+} from '@nestjs/common';
+
+import { UserRole } from '@prisma/client'
 
 import { JwtAuthGuard } from '../auth/guard/jwt-auth.guard'
+import { RolesGuard } from '../auth/guard/roles.guard'
+import { Roles } from '../auth/decorator/roles.decorator'
 
 import { OrdersService } from './orders.service'
 
@@ -21,31 +30,99 @@ export class OrdersController {
     private readonly ordersService: OrdersService,
   ) {}
 
-  @Post()
+    @Post()
+  @UseGuards(JwtAuthGuard)
   create(
+    @Req() req: any,
     @Body() body: any,
   ) {
 
-    return this.ordersService.create(body)
+    return this.ordersService.create(
+      body,
+      req.user?.storeId,
+    )
   }
 
   @Get()
-  findAll() {
+  @UseGuards(JwtAuthGuard)
+  async findAll(
+    @Req() req: any,
+  ) {
+    if (req.user?.role === 'DRIVER') {
+      const [orders, hasBoost] = await Promise.all([
+        this.ordersService.findAll(undefined, { maxWeightKg: req.user.maxWeightKg ?? 999, driverId: req.user.id }),
+        this.ordersService.hasActiveBoost(req.user.id),
+      ])
+      return { orders, _boostActive: hasBoost }
+    }
+    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'STORE_ADMIN') {
+      return this.ordersService.findAll(req.user?.storeId ?? undefined)
+    }
     return this.ordersService.findAll()
   }
 
-  @Post(':id/interests')
-  addInterest(
+  @Get('tracking/:token')
+async getTracking(
+  @Param('token') token: string
+) {
+  const order = await this.ordersService.findByTrackingToken(token)
+  if (!order) throw new NotFoundException('Order not found')
 
+  return {
+    id: order.id,
+    customer: order.customer,
+    address: order.address,
+    status: order.status,
+    driverName: order.driverName,
+    driverVehicle: order.driverVehicle,
+    deliveryLatitude: order.deliveryLatitude,
+    deliveryLongitude: order.deliveryLongitude,
+    driverLatitude: order.driverLatitude,
+    driverLongitude: order.driverLongitude,
+    lastDriverLocationAt: order.lastDriverLocationAt,
+    deliveryCode: order.deliveryCode,
+    
+    pickedUpAt: order.pickedUpAt,
+    deliveredAt: order.deliveredAt,
+    trackingToken: order.trackingToken,
+  }
+}
+
+  @Post(':id/claim')
+  @UseGuards(JwtAuthGuard)
+  async claim(
+    @Req() req: any,
     @Param('id') id: string,
+  ) {
+    return this.ordersService.claim(id, req.user)
+  }
 
+  @Post(':id/interests')
+  @UseGuards(JwtAuthGuard)
+  addInterest(
+    @Req() req: any,
+    @Param('id') id: string,
     @Body() body: any,
   ) {
+    if (req.user?.role === 'DRIVER') {
+      body.driverId = req.user.id
+      body.driverName = req.user.name
+      body.driverVehicle = req.user.vehicle
+    }
+    return this.ordersService.addInterest(id, body)
+  }
 
-    return this.ordersService.addInterest(
-      id,
-      body,
-    )
+  @Post(':id/confirm-delivery')
+  @UseGuards(JwtAuthGuard)
+  async confirmDelivery(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { code: string; deliveredTo?: string },
+  ) {
+    if (req.user.role !== 'DRIVER') {
+      throw new ForbiddenException('Only drivers can confirm delivery')
+    }
+    return this.ordersService.confirmDelivery(id, req.user.id, body.code, body.deliveredTo)
   }
 
   @Patch(':id/status')
@@ -61,13 +138,88 @@ export class OrdersController {
     return this.ordersService.updateStatus(id, body.status, req.user?.storeId ?? undefined)
   }
 
-  // TODO: Re-protect after proper DRIVER JWT auth implementation.
   @Patch(':id')
+  @UseGuards(JwtAuthGuard)
   update(
+    @Req() req: any,
     @Param('id') id: string,
     @Body() body: any,
   ) {
+    if (req.user?.role === 'DRIVER') {
+      body.driverId = req.user.id
+      body.driverName = req.user.name
+      body.driverVehicle = req.user.vehicle
+    }
     return this.ordersService.update(id, body)
+  }
+
+  /* #########################################################
+     CANCEL DRIVER ASSIGNMENT
+   ######################################################### */
+
+  @Post(':id/cancel-driver')
+  @UseGuards(JwtAuthGuard)
+  cancelDriverAssignment(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { reason: string; notes?: string },
+  ) {
+    return this.ordersService.cancelDriverAssignment(id, { driverId: req.user.id, reason: body.reason, notes: body.notes }, req.user)
+  }
+
+  /* #########################################################
+     DRIVER HISTORY
+   ######################################################### */
+
+  @Get('driver/:driverId/history')
+  @UseGuards(JwtAuthGuard)
+  driverHistory(
+    @Req() req: any,
+    @Param('driverId') driverId: string,
+  ) {
+    if (req.user?.role === 'DRIVER') {
+      driverId = req.user.id
+    }
+    return this.ordersService.getDriverHistory(driverId)
+  }
+
+  @Get('store-metrics')
+  @UseGuards(JwtAuthGuard)
+  async storeMetrics(
+    @Req() req: any,
+  ) {
+    if (req.user?.role === 'STORE_ADMIN') {
+      return this.ordersService.getStoreMetrics(req.user.storeId)
+    }
+    return this.ordersService.getStoreMetrics()
+  }
+
+  @Get('store-drivers')
+  @UseGuards(JwtAuthGuard)
+  async storeDrivers(
+    @Req() req: any,
+  ) {
+    if (req.user?.role === 'STORE_ADMIN') {
+      return this.ordersService.getStoreDrivers(req.user.storeId)
+    }
+    return this.ordersService.getStoreDrivers()
+  }
+
+  @Get('stale')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  async staleOrders() {
+
+    return this.ordersService.getStaleOrders()
+  }
+
+  @Get('driver-risk/:driverId')
+  @UseGuards(JwtAuthGuard)
+  async driverRisk(
+    @Req() req: any,
+    @Param('driverId') driverId: string,
+  ) {
+    return this.ordersService.getDriverRiskSignals(driverId)
   }
 
   @Delete(':id')

@@ -10,7 +10,7 @@ export async function loadOrders() {
 }
 
 export async function createOrder(data) {
-  return api('/orders', {
+  return authFetch('/orders', {
     method: 'POST',
     body: JSON.stringify(data),
   })
