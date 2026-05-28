@@ -31,47 +31,28 @@ export class AuthService {
     private storeInvitesService: StoreInvitesService,
   ) {}
 
-  /* #########################################################
-     REGISTER
-  ######################################################### */
-
   async register(dto: RegisterDto) {
 
     const existing =
       await this.prisma.user.findUnique({
-
         where: {
           email: dto.email,
         },
       })
 
     if (existing) {
-
       throw new ConflictException(
         'Email already registered',
       )
     }
 
-    /* -----------------------------------------------------
-       Public registration always creates STORE_ADMIN.
-       DRIVER and SUPER_ADMIN must use dedicated flows.
-    ----------------------------------------------------- */
-
     const role = UserRole.STORE_ADMIN
-
-    /* -----------------------------------------------------
-       Hash password
-    ----------------------------------------------------- */
 
     const hashed =
       await bcrypt.hash(
         dto.password,
         BCRYPT_ROUNDS,
       )
-
-    /* -----------------------------------------------------
-       Create user
-    ----------------------------------------------------- */
 
     const user =
       await this.prisma.user.create({
@@ -104,10 +85,6 @@ export class AuthService {
     }
   }
 
-  /* #########################################################
-     LOGIN
-  ######################################################### */
-
   async login(dto: LoginDto) {
 
     const user =
@@ -119,7 +96,6 @@ export class AuthService {
       })
 
     if (!user) {
-
       throw new UnauthorizedException(
         'Invalid credentials',
       )
@@ -132,7 +108,6 @@ export class AuthService {
       )
 
     if (!valid) {
-
       throw new UnauthorizedException(
         'Invalid credentials',
       )
@@ -157,15 +132,15 @@ export class AuthService {
     }
   }
 
-  /* #########################################################
-     REGISTER DRIVER
-  ######################################################### */
-
   async registerDriver(dto: RegisterDriverDto) {
 
     let invite: any
+
     if (dto.inviteToken) {
-      invite = await this.storeInvitesService.validateToken(dto.inviteToken)
+      invite =
+        await this.storeInvitesService.validateToken(
+          dto.inviteToken,
+        )
     }
 
     const existing =
@@ -177,7 +152,6 @@ export class AuthService {
       })
 
     if (existing) {
-
       throw new ConflictException(
         'Email already registered',
       )
@@ -201,6 +175,7 @@ export class AuthService {
           role: UserRole.DRIVER,
           phone: dto.phone ?? null,
           vehicle,
+
           maxWeightKg:
             dto.maxWeightKg
             ?? (
@@ -216,13 +191,26 @@ export class AuthService {
       })
 
     if (dto.inviteToken) {
-      await this.storeInvitesService.markUsed(dto.inviteToken)
+
+      await this.storeInvitesService.markUsed(
+        dto.inviteToken,
+      )
+
       if (invite.referrerStoreId) {
+
         await this.prisma.user.update({
-          where: { id: user.id },
-          data: { storeId: invite.referrerStoreId },
+
+          where: {
+            id: user.id,
+          },
+
+          data: {
+            storeId: invite.referrerStoreId,
+          },
         })
-        user.storeId = invite.referrerStoreId
+
+        user.storeId =
+          invite.referrerStoreId
       }
     }
 
@@ -245,10 +233,6 @@ export class AuthService {
     }
   }
 
-  /* #########################################################
-     UPDATE AVAILABILITY
-  ######################################################### */
-
   async updateAvailability(
     userId: string,
     isAvailable: boolean,
@@ -259,22 +243,25 @@ export class AuthService {
       await this.prisma.user.findUnique({
 
         where: { id: userId },
+
         select: {
           lastAvailabilityToggleAt: true,
           availabilityToggleCount: true,
         },
       })
 
-    /* -------------------------------------------------
-        Availability toggle cooldown:
-        If >= 5 toggles in the last 10 min, reject
-    ------------------------------------------------- */
-
     const now = Date.now()
-    const lastToggle = user?.lastAvailabilityToggleAt
-    const toggleCount = user?.availabilityToggleCount ?? 0
 
-    if (lastToggle && (now - lastToggle.getTime()) < 600000) {
+    const lastToggle =
+      user?.lastAvailabilityToggleAt
+
+    const toggleCount =
+      user?.availabilityToggleCount ?? 0
+
+    if (
+      lastToggle &&
+      (now - lastToggle.getTime()) < 600000
+    ) {
 
       if (toggleCount >= 5) {
 
@@ -287,16 +274,26 @@ export class AuthService {
     const result =
       await this.prisma.user.update({
 
-        where: { id: userId },
+        where: {
+          id: userId,
+        },
 
         data: {
           isAvailable,
-          pauseReason: isAvailable ? null : (pauseReason ?? null),
+          pauseReason: isAvailable
+            ? null
+            : (pauseReason ?? null),
+
           lastActiveAt: new Date(),
-          lastAvailabilityToggleAt: new Date(),
-          availabilityToggleCount: lastToggle && (now - lastToggle.getTime()) < 600000
-            ? toggleCount + 1
-            : 1,
+
+          lastAvailabilityToggleAt:
+            new Date(),
+
+          availabilityToggleCount:
+            lastToggle &&
+            (now - lastToggle.getTime()) < 600000
+              ? toggleCount + 1
+              : 1,
         },
 
         select: {
@@ -310,49 +307,80 @@ export class AuthService {
 
       actorUserId: userId,
       actorRole: 'DRIVER',
-      action: 'availability_changed',
+
+      action:
+        'availability_changed',
+
       entityType: 'user',
       entityId: userId,
+
       metadata: {
         isAvailable,
-        pauseReason: isAvailable ? null : (pauseReason ?? null),
+        pauseReason: isAvailable
+          ? null
+          : (pauseReason ?? null),
       },
     })
 
     return result
   }
 
-  /* #########################################################
-     SEED SUPER ADMIN (non-production only)
-  ######################################################### */
-
   async seedSuperAdmin() {
+
+    const email =
+      process.env.SEED_ADMIN_EMAIL
+
+    const password =
+      process.env.SEED_ADMIN_PASSWORD
 
     if (
       process.env.NODE_ENV === 'production'
     ) {
 
+      if (!email || !password) {
+
+        throw new Error(
+          'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required in production',
+        )
+      }
+    }
+
+    if (!email || !password) {
+
+      console.log(
+        '\n[INFO] Seed admin skipped (missing env vars)\n',
+      )
+
       return
     }
 
-    const count =
-      await this.prisma.user.count()
+    const existing =
+      await this.prisma.user.findUnique({
 
-    if (count > 0) {
+        where: {
+          email,
+        },
+      })
+
+    if (existing) {
+
+      console.log(
+        '\n[INFO] Seed admin already exists\n',
+      )
 
       return
     }
 
     const hashed =
       await bcrypt.hash(
-        'admin123',
+        password,
         BCRYPT_ROUNDS,
       )
 
     await this.prisma.user.create({
 
       data: {
-        email: 'admin@tiendita.com',
+        email,
         name: 'Super Admin',
         password: hashed,
         role: UserRole.SUPER_ADMIN,
@@ -360,13 +388,9 @@ export class AuthService {
     })
 
     console.log(
-      '\n✨ SUPER_ADMIN seeded: admin@tiendita.com / admin123\n',
+      `\n✨ SUPER_ADMIN seeded: ${email}\n`,
     )
   }
-
-  /* #########################################################
-     SIGN TOKEN
-  ######################################################### */
 
   signToken(user: {
     id: string
