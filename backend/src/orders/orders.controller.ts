@@ -12,7 +12,7 @@ import {
   ForbiddenException,
   ConflictException,
   Injectable,
-  NotFoundException, // <--- Agregar esto
+  NotFoundException,
 } from '@nestjs/common';
 
 import { UserRole } from '@prisma/client'
@@ -30,8 +30,9 @@ export class OrdersController {
     private readonly ordersService: OrdersService,
   ) {}
 
-    @Post()
-  @UseGuards(JwtAuthGuard)
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.STORE_ADMIN)
   create(
     @Req() req: any,
     @Body() body: any,
@@ -44,7 +45,12 @@ export class OrdersController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+    UserRole.DRIVER,
+  )
   async findAll(
     @Req() req: any,
   ) {
@@ -55,49 +61,59 @@ export class OrdersController {
       ])
       return { orders, _boostActive: hasBoost }
     }
+
     if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'STORE_ADMIN') {
       return this.ordersService.findAll(req.user?.storeId ?? undefined)
     }
+
     return this.ordersService.findAll()
   }
 
   @Get('tracking/:token')
-async getTracking(
-  @Param('token') token: string
-) {
-  const order = await this.ordersService.findByTrackingToken(token)
-  if (!order) throw new NotFoundException('Order not found')
+  async getTracking(
+    @Param('token') token: string
+  ) {
+    const order = await this.ordersService.findByTrackingToken(token)
 
-  return {
-    id: order.id,
-    customer: order.customer,
-    address: order.address,
-    status: order.status,
-    driverName: order.driverName,
-    driverVehicle: order.driverVehicle,
-    deliveryLatitude: order.deliveryLatitude,
-    deliveryLongitude: order.deliveryLongitude,
-    driverLatitude: order.driverLatitude,
-    driverLongitude: order.driverLongitude,
-    lastDriverLocationAt: order.lastDriverLocationAt,
-    deliveryCode: order.deliveryCode,
-    pickedUpAt: order.pickedUpAt,
-    deliveredAt: order.deliveredAt,
-    deliveredTo: order.deliveredTo,
-    eta: order.pickedUpAt && order.estimatedDeliveryMinutes
-      ? new Date(order.pickedUpAt.getTime() + order.estimatedDeliveryMinutes * 60 * 1000)
-      : null,
-    items: (order.items ?? []).map(i => ({
-      name: i.product.name,
-      quantity: i.quantity,
-      price: i.price,
-    })),
-    trackingToken: order.trackingToken,
+    if (!order) {
+      throw new NotFoundException('Order not found')
+    }
+
+    return {
+      id: order.id,
+      customer: order.customer,
+      address: order.address,
+      status: order.status,
+      driverName: order.driverName,
+      driverVehicle: order.driverVehicle,
+      deliveryLatitude: order.deliveryLatitude,
+      deliveryLongitude: order.deliveryLongitude,
+      driverLatitude: order.driverLatitude,
+      driverLongitude: order.driverLongitude,
+      lastDriverLocationAt: order.lastDriverLocationAt,
+      pickedUpAt: order.pickedUpAt,
+      deliveredAt: order.deliveredAt,
+      deliveredTo: order.deliveredTo,
+      eta: order.pickedUpAt && order.estimatedDeliveryMinutes
+        ? new Date(
+            order.pickedUpAt.getTime() +
+            order.estimatedDeliveryMinutes * 60 * 1000
+          )
+        : null,
+
+      items: (order.items ?? []).map(i => ({
+        name: i.product.name,
+        quantity: i.quantity,
+        price: i.price,
+      })),
+
+      trackingToken: order.trackingToken,
+    }
   }
-}
 
   @Post(':id/claim')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
   async claim(
     @Req() req: any,
     @Param('id') id: string,
@@ -106,114 +122,179 @@ async getTracking(
   }
 
   @Post(':id/interests')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
   addInterest(
     @Req() req: any,
     @Param('id') id: string,
     @Body() body: any,
   ) {
     if (req.user?.role === 'DRIVER') {
+
       const allowed: string[] = []
-      Object.keys(body).forEach((k: string) => { if (!allowed.includes(k)) delete (body as any)[k] })
+
+      Object.keys(body).forEach((k: string) => {
+        if (!allowed.includes(k)) {
+          delete (body as any)[k]
+        }
+      })
+
       body.driverId = req.user.id
       body.driverName = req.user.name
       body.driverVehicle = req.user.vehicle
     }
+
     return this.ordersService.addInterest(id, body)
   }
 
   @Post(':id/confirm-delivery')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
   async confirmDelivery(
     @Req() req: any,
     @Param('id') id: string,
     @Body() body: { code: string; deliveredTo?: string },
   ) {
+
     if (req.user.role !== 'DRIVER') {
       throw new ForbiddenException('Only drivers can confirm delivery')
     }
-    return this.ordersService.confirmDelivery(id, req.user.id, body.code, body.deliveredTo)
+
+    return this.ordersService.confirmDelivery(
+      id,
+      req.user.id,
+      body.code,
+      body.deliveredTo,
+    )
   }
 
   @Patch(':id/status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
   updateStatus(
     @Req() req: any,
     @Param('id') id: string,
     @Body() body: any,
   ) {
+
     if (req.user?.role === 'SUPER_ADMIN') {
-      return this.ordersService.updateStatus(id, body.status)
+      return this.ordersService.updateStatus(
+        id,
+        body.status,
+      )
     }
-    return this.ordersService.updateStatus(id, body.status, req.user?.storeId ?? undefined)
+
+    return this.ordersService.updateStatus(
+      id,
+      body.status,
+      req.user?.storeId ?? undefined,
+    )
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+    UserRole.DRIVER,
+  )
   update(
     @Req() req: any,
     @Param('id') id: string,
     @Body() body: any,
   ) {
+
     if (req.user?.role === 'DRIVER') {
+
       const allowed = ['status']
-      Object.keys(body).forEach(k => { if (!allowed.includes(k)) delete body[k] })
+
+      Object.keys(body).forEach(k => {
+        if (!allowed.includes(k)) {
+          delete body[k]
+        }
+      })
+
       body.driverId = req.user.id
       body.driverName = req.user.name
       body.driverVehicle = req.user.vehicle
     }
+
     return this.ordersService.update(id, body)
   }
 
-  /* #########################################################
-     CANCEL DRIVER ASSIGNMENT
-   ######################################################### */
-
   @Post(':id/cancel-driver')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
   cancelDriverAssignment(
     @Req() req: any,
     @Param('id') id: string,
     @Body() body: { reason: string; notes?: string },
   ) {
-    return this.ordersService.cancelDriverAssignment(id, { driverId: req.user.id, reason: body.reason, notes: body.notes }, req.user)
+
+    return this.ordersService.cancelDriverAssignment(
+      id,
+      {
+        driverId: req.user.id,
+        reason: body.reason,
+        notes: body.notes,
+      },
+      req.user,
+    )
   }
 
-  /* #########################################################
-     DRIVER HISTORY
-   ######################################################### */
-
   @Get('driver/:driverId/history')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+    UserRole.DRIVER,
+  )
   driverHistory(
     @Req() req: any,
     @Param('driverId') driverId: string,
   ) {
+
     if (req.user?.role === 'DRIVER') {
       driverId = req.user.id
     }
+
     return this.ordersService.getDriverHistory(driverId)
   }
 
   @Get('store-metrics')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
   async storeMetrics(
     @Req() req: any,
   ) {
+
     if (req.user?.role === 'STORE_ADMIN') {
       return this.ordersService.getStoreMetrics(req.user.storeId)
     }
+
     return this.ordersService.getStoreMetrics()
   }
 
   @Get('store-drivers')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
   async storeDrivers(
     @Req() req: any,
   ) {
+
     if (req.user?.role === 'STORE_ADMIN') {
       return this.ordersService.getStoreDrivers(req.user.storeId)
     }
+
     return this.ordersService.getStoreDrivers()
   }
 
@@ -227,23 +308,36 @@ async getTracking(
 
   @Get('driver-risk/:driverId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.STORE_ADMIN)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
   async driverRisk(
     @Req() req: any,
     @Param('driverId') driverId: string,
   ) {
+
     return this.ordersService.getDriverRiskSignals(driverId)
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
   remove(
     @Req() req: any,
     @Param('id') id: string,
   ) {
+
     if (req.user?.role === 'SUPER_ADMIN') {
       return this.ordersService.remove(id)
     }
-    return this.ordersService.remove(id, req.user?.storeId ?? undefined)
+
+    return this.ordersService.remove(
+      id,
+      req.user?.storeId ?? undefined,
+    )
   }
 }
