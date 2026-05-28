@@ -81,9 +81,17 @@ async getTracking(
     driverLongitude: order.driverLongitude,
     lastDriverLocationAt: order.lastDriverLocationAt,
     deliveryCode: order.deliveryCode,
-    
     pickedUpAt: order.pickedUpAt,
     deliveredAt: order.deliveredAt,
+    deliveredTo: order.deliveredTo,
+    eta: order.pickedUpAt && order.estimatedDeliveryMinutes
+      ? new Date(order.pickedUpAt.getTime() + order.estimatedDeliveryMinutes * 60 * 1000)
+      : null,
+    items: (order.items ?? []).map(i => ({
+      name: i.product.name,
+      quantity: i.quantity,
+      price: i.price,
+    })),
     trackingToken: order.trackingToken,
   }
 }
@@ -105,6 +113,8 @@ async getTracking(
     @Body() body: any,
   ) {
     if (req.user?.role === 'DRIVER') {
+      const allowed: string[] = []
+      Object.keys(body).forEach((k: string) => { if (!allowed.includes(k)) delete (body as any)[k] })
       body.driverId = req.user.id
       body.driverName = req.user.name
       body.driverVehicle = req.user.vehicle
@@ -146,6 +156,8 @@ async getTracking(
     @Body() body: any,
   ) {
     if (req.user?.role === 'DRIVER') {
+      const allowed = ['status']
+      Object.keys(body).forEach(k => { if (!allowed.includes(k)) delete body[k] })
       body.driverId = req.user.id
       body.driverName = req.user.name
       body.driverVehicle = req.user.vehicle
@@ -214,7 +226,8 @@ async getTracking(
   }
 
   @Get('driver-risk/:driverId')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.STORE_ADMIN)
   async driverRisk(
     @Req() req: any,
     @Param('driverId') driverId: string,

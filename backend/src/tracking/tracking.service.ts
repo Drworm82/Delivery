@@ -61,9 +61,9 @@ export class TrackingService {
       })),
       customer: firstName,
       deliveredAt: order.deliveredAt,
-      deliveryCodeVerified: order.deliveryCodeVerified,
       deliveredTo: order.deliveredTo,
       status: order.status,
+      deliveryCodeVerified: order.deliveryCodeVerified,
     }
   }
 }

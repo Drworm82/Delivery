@@ -12,7 +12,7 @@ import { RequestUser } from '../common/interfaces/request-user.interface'
 import { StoreDriverAccessService } from '../store-driver-access/store-driver-access.service'
 import { StoreConfigService } from '../store-config/store-config.service'
 import { haversineDistance } from '../common/haversine'
-import { randomBytes } from 'crypto'
+import { randomBytes, randomInt } from 'crypto'
 
 @Injectable()
 export class OrdersService {
@@ -39,11 +39,27 @@ async findByTrackingToken(token: string) {
       driverVehicle: true,
       deliveryLatitude: true,
       deliveryLongitude: true,
+      driverLatitude: true,
+      driverLongitude: true,
+      lastDriverLocationAt: true,
       deliveryCode: true,
       
       pickedUpAt: true,
       deliveredAt: true,
       trackingToken: true,
+      deliveredTo: true,
+      estimatedDeliveryMinutes: true,
+      items: {
+        select: {
+          quantity: true,
+          price: true,
+          product: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      },
     },
   })
 }
@@ -70,110 +86,6 @@ async findByTrackingToken(token: string) {
         'No items provided'
       )
     }
-
-    const productIds =
-      data.items.map(
-
-        (item) =>
-          item.productId
-      )
-
-    const productWhere: any = {
-
-      id: {
-
-        in: productIds,
-      },
-    }
-
-    if (storeId) {
-
-      productWhere.storeId = storeId
-    }
-
-    const products =
-      await this.prisma.product.findMany({
-
-        where: productWhere,
-      })
-
-    let total = 0
-
-    const orderItems =
-      data.items.map(
-
-        (item) => {
-
-          const product =
-            products.find(
-
-              (p) =>
-                p.id === item.productId
-            )
-
-          if (!product) {
-
-            throw new BadRequestException(
-
-              `Product not found: ${item.productId}`
-            )
-          }
-
-          if (
-            product.stock <
-            item.quantity
-          ) {
-
-            throw new BadRequestException(
-
-              `Not enough stock for ${product.name}`
-            )
-          }
-
-          total += (
-            product.price *
-            item.quantity
-          )
-
-          return {
-
-            productId:
-              product.id,
-
-            quantity:
-              item.quantity,
-
-            price:
-              product.price,
-          }
-        },
-      )
-
-    /* -----------------------------------------------------
-        Delivery fee calculation
-    ----------------------------------------------------- */
-
-    const deliveryWeightKg =
-      data.items.reduce(
-
-        (sum, item) => {
-
-          const product =
-            products.find(
-
-              (p) =>
-                p.id === item.productId
-            )
-
-          return (
-            sum
-            +
-            (product?.weightKg || 0)
-            * item.quantity
-          )
-        },
-        0,
-      )
 
     /* -----------------------------------------------------
         Fee params from StoreConfig (fallback to defaults)
@@ -213,8 +125,6 @@ async findByTrackingToken(token: string) {
 
     const deliveryFeeBase = feeParams.base
     const deliveryFeeDistance = deliveryDistanceKm * feeParams.perKm
-    const deliveryFeeWeight = deliveryWeightKg * feeParams.perKg
-    const deliveryFeeTotal = deliveryFeeBase + deliveryFeeDistance + deliveryFeeWeight
 
     const deliveryLatitude =
       data.deliveryLatitude != null
@@ -226,8 +136,49 @@ async findByTrackingToken(token: string) {
         ? Number(data.deliveryLongitude)
         : null
 
-    const order =
-      await this.prisma.order.create({
+    const order = await this.prisma.$transaction(async (tx) => {
+
+      let total = 0
+      let deliveryWeightKg = 0
+      const orderItems: Array<{ productId: string; quantity: number; price: number }> = []
+
+      for (const item of data.items) {
+
+        const product = await tx.product.findUnique({
+          where: { id: item.productId, storeId },
+        })
+
+        if (!product) {
+          throw new BadRequestException(
+            `Product not found: ${item.productId}`
+          )
+        }
+
+        if (product.stock < item.quantity) {
+          throw new BadRequestException(
+            `Not enough stock for ${product.name}`
+          )
+        }
+
+        total += product.price * item.quantity
+        deliveryWeightKg += (product.weightKg ?? 0) * item.quantity
+
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { decrement: item.quantity } },
+        })
+
+        orderItems.push({
+          productId: product.id,
+          quantity: item.quantity,
+          price: product.price,
+        })
+      }
+
+      const deliveryFeeWeight = deliveryWeightKg * feeParams.perKg
+      const deliveryFeeTotal = deliveryFeeBase + deliveryFeeDistance + deliveryFeeWeight
+
+      return tx.order.create({
 
         data: {
 
@@ -254,25 +205,11 @@ async findByTrackingToken(token: string) {
 
           pickupCode:
 
-            Math.floor(
-
-              1000
-              +
-              Math.random()
-              * 9000
-
-            ).toString(),
+            randomInt(1000, 10000).toString(),
 
           deliveryCode:
 
-            Math.floor(
-
-              1000
-              +
-              Math.random()
-              * 9000
-
-            ).toString(),
+            randomInt(1000, 10000).toString(),
 
           deliveryFeeBase,
           deliveryFeeDistance,
@@ -306,31 +243,7 @@ async findByTrackingToken(token: string) {
           items: true,
         },
       })
-
-    console.log(
-      `[DELIVERY CODE] Order ${order.id} -> ${order.deliveryCode}`,
-    )
-
-    for (const item of orderItems) {
-
-      await this.prisma.product.update({
-
-        where: {
-
-          id:
-            item.productId,
-        },
-
-        data: {
-
-          stock: {
-
-            decrement:
-              item.quantity,
-          },
-        },
-      })
-    }
+    })
 
     return order
   }
@@ -725,9 +638,15 @@ async findByTrackingToken(token: string) {
       where.storeId = storeId
     }
 
+    const order = await this.prisma.order.findFirst({ where })
+
+    if (!order) {
+      throw new NotFoundException('Orden no encontrada')
+    }
+
     return this.prisma.order.update({
 
-      where,
+      where: { id },
 
       data: {
 
@@ -767,10 +686,10 @@ async findByTrackingToken(token: string) {
       )
     }
 
-    if (order.status !== 'picked_up') {
+    if (!['picked_up', 'delivery_attempted'].includes(order.status)) {
 
       throw new BadRequestException(
-        'El pedido no está en estado recogido',
+        'El pedido no está en estado recogido o intento de entrega',
       )
     }
 
@@ -902,9 +821,9 @@ async findByTrackingToken(token: string) {
         ready_for_pickup: ['driver_assigned', 'cancelled_driver'],
         driver_assigned: ['picked_up', 'cancelled_driver', 'delivery_attempted'],
         picked_up: ['cancelled_driver', 'delivery_attempted'],
-        delivery_attempted: ['customer_unreachable', 'cancelled_driver', 'delivered'],
+        delivery_attempted: ['customer_unreachable', 'cancelled_driver', 'delivered'], // delivered requires confirmDelivery (code)
         customer_unreachable: ['cancelled_driver'],
-        on_the_way: [],
+        on_the_way: ['delivered', 'delivery_attempted', 'cancelled_driver'],
       }
 
       const validNext = allowed[current]
@@ -967,6 +886,18 @@ async findByTrackingToken(token: string) {
             },
           })
         }
+
+        const cancelItems = await this.prisma.orderItem.findMany({
+          where: { orderId: id },
+          select: { productId: true, quantity: true }
+        });
+
+        for (const item of cancelItems) {
+          await this.prisma.product.updateMany({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } }
+          });
+        }
       }
 
       await this.updateTelemetry(order.storeId, order.driverId, next, data.driverCancelReason)
@@ -1000,8 +931,12 @@ async findByTrackingToken(token: string) {
         where: { id },
       })
 
+    if (!order) {
+      throw new Error('Order not found')
+    }
+
     if (data.driverId) {
-      await this.storeDriverAccess.ensureAccess(data.driverId, order?.storeId)
+      await this.storeDriverAccess.ensureAccess(data.driverId, order.storeId)
     }
 
     await this.prisma.order.update({
@@ -1033,7 +968,23 @@ async findByTrackingToken(token: string) {
     })
 
     /* -------------------------------------------------------
-       Update driver telemetry + audit
+        Restore stock
+    ------------------------------------------------------- */
+
+    const orderItems = await this.prisma.orderItem.findMany({
+      where: { orderId: order.id },
+      select: { productId: true, quantity: true }
+    });
+
+    for (const item of orderItems) {
+      await this.prisma.product.updateMany({
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } }
+      });
+    }
+
+    /* -------------------------------------------------------
+        Update driver telemetry + audit
     ------------------------------------------------------- */
 
     const driverId = data.driverId
@@ -1047,6 +998,7 @@ async findByTrackingToken(token: string) {
           select: {
             recentClaimCancelCount: true,
             claimCancelWindowStart: true,
+            totalCancellations: true,
           },
         })
 
@@ -1054,22 +1006,30 @@ async findByTrackingToken(token: string) {
       const ccCount = cancelDriver?.recentClaimCancelCount ?? 0
       const ccWindowStart = cancelDriver?.claimCancelWindowStart
 
+      const driverData: any = {
+        lastActiveAt: new Date(),
+        lastDriverCancelAt: new Date(),
+        recentClaimCancelCount:
+          ccWindowStart && (now - ccWindowStart.getTime()) < 900000
+            ? ccCount + 1
+            : 1,
+        claimCancelWindowStart:
+          ccWindowStart && (now - ccWindowStart.getTime()) < 900000
+            ? ccWindowStart
+            : new Date(),
+        totalCancellations: { increment: 1 },
+      }
+
+      const totalCancellations = (cancelDriver as any).totalCancellations ?? 0
+
+      if (totalCancellations + 1 >= 20) {
+        driverData.isAvailable = false
+        driverData.pauseReason = 'cancellation_lock'
+      }
+
       await this.prisma.user.update({
-
         where: { id: driverId },
-
-        data: {
-          lastActiveAt: new Date(),
-          lastDriverCancelAt: new Date(),
-          recentClaimCancelCount:
-            ccWindowStart && (now - ccWindowStart.getTime()) < 900000
-              ? ccCount + 1
-              : 1,
-          claimCancelWindowStart:
-            ccWindowStart && (now - ccWindowStart.getTime()) < 900000
-              ? ccWindowStart
-              : new Date(),
-        },
+        data: driverData,
       })
     }
 
@@ -1670,6 +1630,8 @@ async findByTrackingToken(token: string) {
           status: {
             in: [
               'pending_driver',
+              'preparing',
+              'ready_for_pickup',
               'driver_assigned',
               'picked_up',
               'delivery_attempted',
@@ -1698,6 +1660,9 @@ select: {
         pickedUpAt: true,
         deliveredAt: true,
         trackingToken: true,
+        createdAt: true,
+        storeId: true,
+        driverId: true,
       },
       })
 
@@ -1722,6 +1687,28 @@ select: {
 
       if (
         order.status === 'pending_driver'
+        && ageMs > FIFTEEN_MIN
+      ) {
+
+        isStale = true
+        severity = ageMs > TWENTY_MIN
+          ? 'severe'
+          : 'warning'
+      }
+
+      if (
+        order.status === 'preparing'
+        && ageMs > TWENTY_MIN
+      ) {
+
+        isStale = true
+        severity = ageMs > 30 * 60 * 1000
+          ? 'severe'
+          : 'warning'
+      }
+
+      if (
+        order.status === 'ready_for_pickup'
         && ageMs > FIFTEEN_MIN
       ) {
 

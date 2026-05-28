@@ -28,4 +28,8 @@ export class RegisterDriverDto {
   @IsOptional()
   @IsNumber()
   maxWeightKg?: number
+
+  @IsOptional()
+  @IsString()
+  inviteToken?: string
 }

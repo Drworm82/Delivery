@@ -10,13 +10,12 @@ import {
   setCurrentUser,
   clearToken,
   authFetch,
+  API_URL,
 } from './auth'
 
 /* #########################################################
    01. API
 ######################################################### */
-
-const API_URL = 'http://192.168.1.86:3000'
 
 const app = document.querySelector('#app')
 
@@ -162,7 +161,8 @@ function renderLogin(registerMsg) {
 ######################################################### */
 
 function renderRegister() {
-
+  const urlParams = new URLSearchParams(window.location.search)
+  const inviteToken = urlParams.get('invite') || ''
   app.innerHTML = `
 
     <div class="container">
@@ -233,6 +233,10 @@ function renderRegister() {
 
         </div>
 
+        ${inviteToken ? `
+        <div style="background:#F0FDF4;border:1.5px solid #22C55E;border-radius:10px;padding:10px 14px;margin-bottom:8px;font-size:13px;color:#16A34A;font-weight:600">
+          ✅ Invitación válida — quedarás asignado a tu tienda automáticamente
+        </div>` : ''}
         <div class="buttons">
 
           <button id="registerBtn">
@@ -285,7 +289,7 @@ function renderRegister() {
       const res = await fetch(`${API_URL}/auth/register-driver`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name, vehicle }),
+        body: JSON.stringify({ email, password, name, vehicle, ...(inviteToken ? { inviteToken } : {}) }),
       })
 
       if (!res.ok) {
@@ -389,7 +393,7 @@ async function loadOrders() {
 const myActiveOrders = orders.filter(order => {
   return (
     order.driverId === currentUser.id
-    && !['delivered', 'cancelled'].includes(order.status)
+    && !['delivered', 'cancelled_driver', 'CANCELLED'].includes(order.status)
   )
 })
 
@@ -409,10 +413,13 @@ const myActiveOrders = orders.filter(order => {
     <div class="container">
 
       <div class="tabs" style="
-          display:flex;
-          gap:10px;
-          margin-bottom:20px;
-        ">
+        display:flex;
+        gap:10px;
+        margin-bottom:20px;
+        position:sticky;
+        top:0;
+        z-index:50;
+      ">
           <button
             class="tab-btn"
             data-tab="orders"
@@ -661,6 +668,9 @@ const myActiveOrders = orders.filter(order => {
         display:flex;
         gap:10px;
         margin-bottom:20px;
+        position:sticky;
+        top:0;
+        z-index:50;
       ">
         <button
           class="tab-btn"
@@ -851,7 +861,7 @@ const myActiveOrders = orders.filter(order => {
                 ` : ''}
 
                 <div id="deliveryMap-${order.id}" style="
-                  height:180px;
+                  height:220px;
                   border-radius:14px;
                   margin-bottom:12px;
                   border:2px solid #374151;
@@ -891,36 +901,55 @@ const myActiveOrders = orders.filter(order => {
                   "
                 ></div>
 
-                <div class="section" style="display:flex;gap:8px;flex-wrap:wrap">
+                <div style="display:flex;gap:8px;margin-bottom:8px">
                   <button
                     class="attempt-btn"
-                    style="flex:1"
                     data-order="${order.id}"
+                    style="
+                      flex:1;
+                      background:rgba(245,158,11,0.18);
+                      color:#FBBF24;
+                      border:1px solid rgba(245,158,11,0.35);
+                      min-height:44px;
+                      font-size:13px;
+                      padding:10px;
+                      border-radius:10px;
+                    "
                   >
                     🚪 Intento entrega
                   </button>
                   <button
                     class="unreachable-btn"
-                    style="flex:1"
                     data-order="${order.id}"
+                    style="
+                      flex:1;
+                      background:rgba(239,68,68,0.16);
+                      color:#F87171;
+                      border:1px solid rgba(239,68,68,0.30);
+                      min-height:44px;
+                      font-size:13px;
+                      padding:10px;
+                      border-radius:10px;
+                    "
                   >
                     👤 Cliente no responde
                   </button>
                 </div>
 
-                <div style="margin-top:8px;text-align:center">
+                <div style="text-align:center;margin-bottom:6px">
                   <button
                     class="cancel-incident-btn"
                     data-order="${order.id}"
                     style="
                       background:transparent;
                       color:#EF4444;
-                      font-size:14px;
-                      padding:8px;
-                      border:1px solid #EF4444;
-                      border-radius:10px;
+                      font-size:12px;
+                      padding:6px;
+                      border:none;
                       width:auto;
                       display:inline-block;
+                      opacity:0.7;
+                      cursor:pointer;
                     "
                   >
                     🚫 Reportar incidencia
@@ -1003,14 +1032,14 @@ const myActiveOrders = orders.filter(order => {
                 </div>
 
                 <div class="bottom-bar">
-
                   <button
                     class="navigate-btn"
+                    data-lat="${order.deliveryLatitude ?? ''}"
+                    data-lng="${order.deliveryLongitude ?? ''}"
                     data-address="${order.address}"
                   >
                     🧭 Navegar
                   </button>
-
                 </div>
 
               `
@@ -1021,27 +1050,26 @@ const myActiveOrders = orders.filter(order => {
 
               ? `
 
-                <div class="section">
-
-                  <strong>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+                  <strong style="font-size:14px">
                     Código pickup
                   </strong>
-
-                  <input
-
-                    class="pickup-input"
-                    data-order="${order.id}"
-                    placeholder="1234"
-                  >
-
-                  <button
-                    class="pickup-btn"
-                    data-order="${order.id}"
-                    data-code="${order.pickupCode}"
-                  >
-                    📦 Recoger pedido
-                  </button>
-
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <input
+                      class="pickup-input"
+                      data-order="${order.id}"
+                      placeholder="1234"
+                      style="flex:1;min-height:44px;margin-top:0"
+                    >
+                    <button
+                      class="pickup-btn"
+                      data-order="${order.id}"
+                      data-code="${order.pickupCode}"
+                      style="min-height:44px;font-size:15px;padding:12px 18px;width:auto;flex-shrink:0"
+                    >
+                      📦 Recoger
+                    </button>
+                  </div>
                 </div>
 
                 <div style="margin-top:8px;text-align:center">
@@ -1251,12 +1279,20 @@ const myActiveOrders = orders.filter(order => {
 
     button.addEventListener('click', () => {
 
+      const lat = button.dataset.lat
+      const lng = button.dataset.lng
       const address = button.dataset.address
 
-      window.open(
-        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-        '_blank'
-      )
+      let url
+      if (lat && lng && lat !== 'null' && lng !== 'null') {
+        url = `https://www.google.com/maps?q=${lat},${lng}`
+      } else if (address) {
+        url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+      } else {
+        return
+      }
+
+      window.open(url, '_blank')
     })
   })
 
@@ -1464,6 +1500,9 @@ async function renderHistory() {
         display:flex;
         gap:10px;
         margin-bottom:20px;
+        position:sticky;
+        top:0;
+        z-index:50;
       ">
         <button
           class="tab-btn"

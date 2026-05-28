@@ -1,4 +1,9 @@
-const API_URL = 'http://192.168.1.86:3000'
+import { loadRuntimeConfig, getApiUrl } from '../../shared/runtime-config.js'
+
+await loadRuntimeConfig()
+
+export const API_URL = getApiUrl()
+
 const TOKEN_KEY = 'tiendita_support_token'
 const USER_KEY  = 'tiendita_support_user'
 
@@ -33,20 +38,36 @@ export function setCurrentUser(user) {
 }
 
 export async function authFetch(path, options = {}) {
+
   if (!navigator.onLine) {
     throw new Error('Sin conexión a internet')
   }
 
   const token = getToken()
-  const headers = { 'Content-Type': 'application/json', ...options.headers }
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 15000)
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers, signal: controller.signal })
+  const timeoutId =
+    setTimeout(() => controller.abort(), 15000)
+
+  const res = await fetch(
+    `${API_URL}${path}`,
+    {
+      ...options,
+      headers,
+      signal: controller.signal
+    }
+  )
+
   clearTimeout(timeoutId)
 
   if (res.status === 401) {
@@ -56,10 +77,21 @@ export async function authFetch(path, options = {}) {
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: res.statusText }))
-    throw new Error(err.message || 'Error en la solicitud')
+
+    const err =
+      await res.json().catch(() => ({
+        message: res.statusText
+      }))
+
+    throw new Error(
+      err.message || 'Error en la solicitud'
+    )
   }
 
-  localStorage.setItem('tiendita_support_lastSync', Date.now().toString())
+  localStorage.setItem(
+    'tiendita_support_lastSync',
+    Date.now().toString()
+  )
+
   return res.json()
 }

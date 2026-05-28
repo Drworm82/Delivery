@@ -16,3 +16,36 @@ postgres
 
 *.backup
 backend/.git.backup/
+
+# runtime config
+public/config.json
+runtime-config.json
+runtime-config.js
+frontend/*/public/config.json
+frontend/*/public/
+
+# cloudflare
+.cloudflared/
+tunnels/
+current-tunnel.txt
+
+# sqlite/dev db
+*.db
+
+# env files
+backend/.env.dev
+backend/.env.prod
+backend/.env.stage
+frontend/*/.env.production
+
+# temp/backups
+*.bak
+*.tar.gz
+
+# uploads/data
+data/
+uploads/
+
+# temporary review
+OpenWA/
+OpenWA/

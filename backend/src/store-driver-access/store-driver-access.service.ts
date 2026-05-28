@@ -75,10 +75,19 @@ export class StoreDriverAccessService {
   }
 
   async getStoreAccess(storeId: string) {
-    return this.prisma.storeDriverAccess.findMany({
+    const records = await this.prisma.storeDriverAccess.findMany({
       where: { storeId },
       orderBy: { createdAt: 'desc' },
     })
+
+    const driverIds = [...new Set(records.map(r => r.driverId))]
+    const drivers = await this.prisma.user.findMany({
+      where: { id: { in: driverIds } },
+      select: { id: true, name: true, email: true, phone: true, vehicle: true },
+    })
+    const driverMap = Object.fromEntries(drivers.map(d => [d.id, d]))
+
+    return records.map(r => ({ ...r, driver: driverMap[r.driverId] || null }))
   }
 
   async getMyAccess(driverId: string) {

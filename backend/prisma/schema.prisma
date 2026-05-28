@@ -14,6 +14,20 @@ enum UserRole {
   DRIVER
 }
 
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum TicketCategory {
+  PEDIDOS
+  PAGOS
+  ENTREGAS
+  CUENTA
+  OTRO
+}
+
 model Order {
   id            String          @id @default(cuid())
   customer      String
@@ -135,30 +149,26 @@ model SupportNote {
   storeId      String?
   authorUserId String?
   note         String
+  category     String   @default("general")
 }
 
 model StoreDriverAccess {
   id          String   @id @default(cuid())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   storeId     String
   driverId    String
-
-  status      String   // approved | blocked | revoked (pending reserved for future)
-
+  driver      User     @relation(fields: [driverId], references: [id])
+  status      String
   approvedAt  DateTime?
   blockedAt   DateTime?
   revokedAt   DateTime?
   approvedByUserId String?
-
   completedOrders Int    @default(0)
   cancelledOrders Int    @default(0)
   incidentCount   Int    @default(0)
   lastActivityAt  DateTime?
-
   notes       String?
-
   @@unique([storeId, driverId])
 }
 
@@ -167,19 +177,15 @@ model StoreConfig {
   storeId     String   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
   baseDeliveryFee       Float?
   feePerKm              Float?
   feePerKg              Float?
   maxDeliveryDistanceKm Float?
   maxActiveDeliveries   Int?
-
   acceptsCash  Boolean? @default(true)
   acceptsCard  Boolean? @default(false)
-
   latitude     Float?
   longitude    Float?
-
   opensAt     String?
   closesAt    String?
   activeDays  String?
@@ -195,6 +201,7 @@ model User {
   vehicle     String?
   maxWeightKg Float?
   isAvailable Boolean   @default(true)
+  isActive    Boolean   @default(true)
   pauseReason String?
   storeId     String?
   createdAt   DateTime  @default(now())
@@ -206,4 +213,53 @@ model User {
   lastDriverCancelAt DateTime?
   recentClaimCancelCount Int? @default(0)
   claimCancelWindowStart DateTime?
+  totalCancellations   Int      @default(0)
+  storeDriverAccesses StoreDriverAccess[]
+  tickets             Ticket[]
+  ticketNotes         TicketNote[]
+}
+
+model PlatformConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  label     String?
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+model StoreInvite {
+  id              String   @id @default(cuid())
+  token           String   @unique
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdByUserId String
+  createdByRole   String
+  referrerStoreId String?
+  notes           String?
+}
+
+model Ticket {
+  id          String         @id @default(cuid())
+  subject     String
+  description String
+  category    TicketCategory
+  status      TicketStatus   @default(OPEN)
+  storeId     String
+  userId      String
+  notes       TicketNote[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  user        User           @relation(fields: [userId], references: [id])
+}
+
+model TicketNote {
+  id        String   @id @default(cuid())
+  content   String
+  ticketId  String
+  authorId  String
+  createdAt DateTime @default(now())
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
 }

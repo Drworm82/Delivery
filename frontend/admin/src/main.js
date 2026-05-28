@@ -63,6 +63,11 @@ const app =
 ######################################################### */
 
 let activeTab = 'orders'
+let driverSubTab = 'access'
+let ordersSubTab = 'nuevos'
+let orderFormOpen = false
+let productFormOpen = false
+let lastScrollY = 0
 
 /* #########################################################
    06. CONFIG STATUS PEDIDOS
@@ -78,7 +83,29 @@ const STATUS_CONFIG = {
 
     icon: '⏳',
 
-    label: 'Esperando Repartidor',
+    label: 'Buscando driver',
+  },
+
+  preparing: {
+
+    color: '#F59E0B',
+
+    background: '#3B2A05',
+
+    icon: '👨‍🍳',
+
+    label: 'Preparando',
+  },
+
+  ready_for_pickup: {
+
+    color: '#8B5CF6',
+
+    background: '#2E1065',
+
+    icon: '📦',
+
+    label: 'Listo para recoger',
   },
 
   driver_assigned: {
@@ -100,65 +127,32 @@ const STATUS_CONFIG = {
 
     icon: '📦',
 
-    label: 'Recogido',
+    label: 'En camino',
   },
 
-  cancelled_driver: {
-
-    color: '#EF4444',
-
-    background: '#3A0B0B',
-
-    icon: '🚫',
-
-    label: 'Cancelado por Repartidor',
-  },
-
-  PENDING: {
-
-    color: '#6B7280',
-
-    background: '#1F2937',
-
-    icon: '⏳',
-
-    label: 'Pendiente',
-  },
-
-  PREPARING: {
+  delivery_attempted: {
 
     color: '#F59E0B',
 
     background: '#3B2A05',
 
-    icon: '🍳',
+    icon: '🔔',
 
-    label: 'Preparando',
+    label: 'Intento de entrega',
   },
 
-  DRIVER_COMING: {
+  customer_unreachable: {
 
-    color: '#A855F7',
+    color: '#EF4444',
 
-    background: '#2E1065',
+    background: '#3A0B0B',
 
-    icon: '🏍️',
+    icon: '📵',
 
-    label: 'Repartidor Viene',
+    label: 'Cliente ilocalizable',
   },
 
-  ON_THE_WAY: {
-
-    color: '#3B82F6',
-
-    background: '#0B1F3A',
-
-    icon: '🚚',
-
-    label: 'En Camino',
-  },
-
-  DELIVERED: {
+  delivered: {
 
     color: '#10B981',
 
@@ -169,15 +163,26 @@ const STATUS_CONFIG = {
     label: 'Entregado',
   },
 
-  CANCELLED: {
+  cancelled_driver: {
 
     color: '#EF4444',
 
     background: '#3A0B0B',
 
-    icon: '❌',
+    icon: '🚫',
 
     label: 'Cancelado',
+  },
+
+  on_the_way: {
+
+    color: '#3B82F6',
+
+    background: '#0B1F3A',
+
+    icon: '🚚',
+
+    label: 'En camino',
   },
 }
 
@@ -696,593 +701,421 @@ function renderLoginView() {
 ######################################################### */
 
 function renderTabs() {
+  const tabs = [
+    { id: 'ordersTab',   tab: 'orders',   icon: '🚚', label: 'Pedidos'      },
+    { id: 'productsTab', tab: 'products', icon: '📦', label: 'Productos'    },
+    { id: 'deliveryTab', tab: 'delivery', icon: '📍', label: 'Delivery'     },
+    { id: 'driversTab',  tab: 'drivers',  icon: '🛵', label: 'Repartidores' },
+    { id: 'metricsTab',  tab: 'metrics',  icon: '📊', label: 'Métricas'     },
+    { id: 'configTab',   tab: 'config',   icon: '⚙️', label: 'Tienda'       },
+  ]
 
-  return `
-
-    <div class="tabs">
-
-      <button
-        id="ordersTab"
-
-        class="
-          tab-button
-          tab-orders
-        "
-      >
-        🚚 Pedidos
-      </button>
-
-      <button
-        id="productsTab"
-
-        class="
-          tab-button
-          tab-products
-        "
-      >
-        📦 Productos
-      </button>
-
-      <button
-        id="deliveryTab"
-
-        class="
-          tab-button
-        "
-
-        style="
-          background:#7C3AED
-        "
-      >
-        🚚 Delivery
-      </button>
-
-      <button
-        id="driversTab"
-
-        class="
-          tab-button
-        "
-
-        style="
-          background:#0891B2
-        "
-      >
-        🛵 Repartidores
-      </button>
-
-      <button
-        id="metricsTab"
-
-        class="
-          tab-button
-        "
-
-        style="
-          background:#D97706
-        "
-      >
-        📊 Métricas
-      </button>
-
-      <button
-        id="configTab"
-
-        class="
-          tab-button
-        "
-
-        style="
-          background:#6B7280
-        "
-      >
-        ⚙️ Tienda
-      </button>
-
-      ${isLoggedIn && currentUser
-        ? `
-          <span style="
-            margin-left:auto;
-            display:flex;
-            align-items:center;
-            gap:8px;
-            color:#9CA3AF;
-            font-size:14px;
-          ">
-            <span>
-              👤 ${currentUser.name}
-            </span>
-
-            <span style="
-              color:#6B7280;
-              font-size:12px;
-            ">
-              (${currentUser.role})
-            </span>
-
-            <button
-              onclick="
-                window.handleLogout()
-              "
-
-              style="
-                background:#374151;
-                border:none;
-                color:white;
-                padding:6px 12px;
-                border-radius:6px;
-                cursor:pointer;
-                font-size:13px;
-              "
-            >
-              Salir
-            </button>
-          </span>
-        `
-        : ''
-      }
-
+  const header = isLoggedIn && currentUser ? `
+    <div style="
+      background:#fff;
+      padding:10px 16px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      border-bottom:1px solid #EFEFEF;
+      position:sticky;
+      top:0;
+      z-index:100;
+    ">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:18px">🛒</span>
+        <span style="font-size:15px;font-weight:800;color:#1A1A1A;letter-spacing:-0.3px">Tiendita</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:13px;font-weight:600;color:#444">${currentUser.name}</span>
+        <button
+          onclick="window.handleLogout()"
+          style="
+            background:#FF3008;
+            border:none;
+            color:white;
+            padding:6px 14px;
+            border-radius:20px;
+            cursor:pointer;
+            font-size:12px;
+            font-weight:700;
+            font-family:DM Sans,sans-serif;
+          "
+        >Salir</button>
+      </div>
     </div>
+  ` : ''
 
+  const nav = `
+    <div class="tabs">
+      ${tabs.map(t => `
+        <button
+          id="${t.id}"
+          class="tab-button${activeTab === t.tab ? ' active' : ''}"
+        >
+          <span class="tab-icon">${t.icon}</span>
+          ${t.label}
+        </button>
+      `).join('')}
+    </div>
   `
+
+  return header + nav
 }
 
 /* #########################################################
-   18b. VIEW DELIVERY
+   18b. VIEW DELIVERY — Centro de operaciones en tránsito
 ######################################################### */
 
 async function renderDeliveryView() {
-
   let orders = []
-
   try {
     orders = await loadOrders() || []
-  }
-
-  catch (err) {
-    console.error(err)
-  }
-
-  if (!Array.isArray(orders)) {
-    orders = []
-  }
+  } catch (err) { console.error(err) }
+  if (!Array.isArray(orders)) orders = []
 
   const activeDeliveries = orders.filter(o =>
     o.status === 'driver_assigned'
     || o.status === 'picked_up'
     || o.status === 'on_the_way'
-    || o.status === 'ON_THE_WAY'
   )
+  window._deliveryOrders = activeDeliveries
+
+  const now = Date.now()
+
+  // Tiempo transcurrido desde pickedUpAt → updatedAt → createdAt
+  function elapsedMin(order) {
+    const ref = order.pickedUpAt || order.updatedAt || order.createdAt
+    if (!ref) return 0
+    return Math.floor((now - new Date(ref).getTime()) / 60000)
+  }
+
+  function isDelayed(order) {
+    return elapsedMin(order) > 30
+  }
+
+  function fmtElapsed(min) {
+    if (min < 60) return `${min} min`
+    const h = Math.floor(min / 60)
+    const m = min % 60
+    return m > 0 ? `${h}h ${m}min` : `${h}h`
+  }
+
+  const STATUS_DELIVERY = {
+    driver_assigned: { label: 'Asignado',  color: '#7C3AED', bg: '#EDE9FE' },
+    picked_up:       { label: 'En camino', color: '#2563EB', bg: '#DBEAFE' },
+    on_the_way:      { label: 'En camino', color: '#2563EB', bg: '#DBEAFE' },
+  }
+
+  const delayed = activeDeliveries.filter(isDelayed)
+  const syncTime = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+
+  // Ordenar: retrasados primero
+  const sorted = [...activeDeliveries].sort((a, b) => {
+    const aD = isDelayed(a) ? 0 : 1
+    const bD = isDelayed(b) ? 0 : 1
+    if (aD !== bD) return aD - bD
+    return elapsedMin(b) - elapsedMin(a)
+  })
 
   return `
+    <div class="panel">
 
-    <div class="panel" style="padding:24px">
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <div style="font-size:22px;font-weight:800;color:#1A1A1A;letter-spacing:-0.5px">
+          🛵 En tránsito
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span style="background:#DBEAFE;color:#1D4ED8;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">
+            ${activeDeliveries.length} activos
+          </span>
+          ${delayed.length > 0 ? `
+            <span style="background:#FEE2E2;color:#DC2626;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;animation:deliveryPulse 2s infinite">
+              ⚠ ${delayed.length} retrasado${delayed.length > 1 ? 's' : ''}
+            </span>
+          ` : `
+            <span style="background:#DCFCE7;color:#16A34A;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">
+              ✓ Sin retrasos
+            </span>
+          `}
+          <span style="background:#F3F4F6;color:#6B7280;font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px">
+            ${syncTime}
+          </span>
+        </div>
+      </div>
 
-      <h2 style="color:#7C3AED">
-        🚚 Delivery en curso
-      </h2>
+      <!-- Mapa -->
+      <div style="
+        position:relative;
+        border-radius:14px;
+        overflow:hidden;
+        border:1.5px solid #E8E8E8;
+        margin-bottom:16px;
+        box-shadow:0 2px 8px rgba(0,0,0,0.07);
+      ">
+        <div id="deliveryMap" style="width:100%;height:220px;background:#E8EDF2"></div>
+        ${activeDeliveries.filter(o => o.deliveryLatitude && o.deliveryLongitude).length === 0 ? `
+          <div style="
+            position:absolute;inset:0;
+            display:flex;flex-direction:column;align-items:center;justify-content:center;
+            background:rgba(248,250,252,0.92);
+            font-size:13px;color:#6B7280;font-weight:500;gap:6px;
+          ">
+            <span style="font-size:28px">🗺️</span>
+            Sin coordenadas en pedidos activos
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Lista compacta -->
+      <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">
+        Entregas activas
+      </div>
 
       ${activeDeliveries.length === 0 ? `
-
-        <div class="card" style="background:#1F2937;text-align:center;padding:40px">
-          <div style="font-size:48px;margin-bottom:12px">🚚</div>
-          <div style="color:#9CA3AF">Sin entregas activas</div>
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <p>Sin entregas en tránsito</p>
         </div>
+      ` : sorted.map(order => {
+        const s = STATUS_DELIVERY[order.status] || { label: order.status, color: '#6B7280', bg: '#F3F4F6' }
+        const elapsed = elapsedMin(order)
+        const delayed = isDelayed(order)
 
-      ` : activeDeliveries.map(order => `
-
-        <div class="card" style="
-          border-left:6px solid
-          ${order.status === 'driver_assigned' ? '#A855F7' :
-            order.status === 'picked_up' ? '#3B82F6' : '#F59E0B'};
-        ">
-
-          <div style="font-size:20px;font-weight:bold">
-            👤 ${order.customer}
-          </div>
-
-          <div style="margin-top:8px;color:#9CA3AF">
-            📍 ${order.address}
-          </div>
-
-          <div style="margin-top:8px;color:#9CA3AF">
-            💰 $${order.total}
-          </div>
-
-          ${order.driverName ? `
-            <div style="color:#C084FC;font-size:12px;margin-top:2px">
-              🛵 ${order.driverName}
+        return `
+          <div style="
+            display:flex;gap:10px;align-items:stretch;
+            background:#fff;
+            border-radius:12px;
+            padding:8px 10px;
+            margin-bottom:6px;
+            border:1.5px solid ${delayed ? '#FCA5A5' : '#E8E8E8'};
+            background:${delayed ? '#FFF7F7' : '#fff'};
+            box-shadow:0 1px 3px rgba(0,0,0,0.06);
+          ">
+            <!-- Dot indicador -->
+            <div style="padding-top:3px;flex-shrink:0">
+              <div style="
+                width:8px;height:8px;border-radius:50%;
+                background:${delayed ? '#EF4444' : s.color};
+                box-shadow:0 0 0 2px ${delayed ? 'rgba(239,68,68,0.2)' : 'rgba(37,99,235,0.15)'};
+                ${delayed ? 'animation:deliveryDotPulse 1.5s infinite' : ''}
+              "></div>
             </div>
 
-            ${order.pickupCode ? `
-              <div style="
-                margin-top:8px;
-                padding:10px;
-                background:#111827;
-                border:2px solid #FBBF24;
-                border-radius:10px;
-                text-align:center;
-              ">
-                <div style="
-                  color:#9CA3AF;
-                  font-size:11px;
-                  margin-bottom:4px;
-                ">
-                  Código para repartidor
-                </div>
-
-                <div style="
-                  color:#FBBF24;
-                  font-size:28px;
-                  font-weight:bold;
-                  letter-spacing:4px;
-                ">
-                  ${order.pickupCode}
-                </div>
+            <!-- Contenido -->
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px">
+                <span style="font-size:15px;font-weight:800;color:#1A1A1A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%">${order.customer}</span>
+                <span style="
+                  font-size:12px;font-weight:700;flex-shrink:0;margin-left:8px;
+                  color:${delayed ? '#DC2626' : '#6B7280'};
+                  ${delayed ? 'animation:deliveryPulse 2s infinite' : ''}
+                ">${delayed ? '⚠ ' : ''}${fmtElapsed(elapsed)}</span>
               </div>
-            ` : ''}
-          ` : ''}
 
-          <div style="margin-top:8px;font-weight:bold;color:
-            ${order.status === 'driver_assigned' ? '#A855F7' :
-              order.status === 'picked_up' ? '#3B82F6' : '#F59E0B'}
-          ">
-            ${order.status === 'driver_assigned' ? '🏍️ Repartidor Asignado' :
-              order.status === 'picked_up' ? '📦 Recogido' : '🚚 En Camino'}
+              <div style="font-size:12px;color:#6B7280;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                📍 ${order.address || '—'}
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px">
+                <span style="font-size:12px;color:#7C3AED;font-weight:600">
+                  🛵 ${order.driverName || 'Sin repartidor'}${order.driverVehicle ? ' · ' + order.driverVehicle : ''}
+                </span>
+                <span style="
+                  background:${s.bg};color:${s.color};
+                  font-size:10px;font-weight:700;
+                  padding:2px 8px;border-radius:20px;
+                  text-transform:uppercase;letter-spacing:0.3px;
+                  flex-shrink:0;
+                ">${s.label}</span>
+              </div>
+
+              ${delayed ? `
+                <div style="
+                  margin-top:6px;padding:5px 8px;
+                  background:#FEE2E2;border-radius:8px;
+                  font-size:11px;font-weight:700;color:#B91C1C;
+                ">⏰ Retrasado ${fmtElapsed(elapsed - 30)} sobre el límite</div>
+              ` : ''}
+            </div>
           </div>
-
-        </div>
-
-      `).join('')}
+        `
+      }).join('')}
 
     </div>
 
+    <style>
+      @keyframes deliveryPulse {
+        0%,100% { opacity:1 }
+        50%      { opacity:0.6 }
+      }
+      @keyframes deliveryDotPulse {
+        0%,100% { box-shadow:0 0 0 3px rgba(239,68,68,0.2) }
+        50%      { box-shadow:0 0 0 6px rgba(239,68,68,0.08) }
+      }
+    </style>
   `
 }
-
-/* #########################################################
-   18c. VIEW REPARTIDORES
-######################################################### */
-
-/* -------------------------------------------------------
-    Drivers sub-tab state
-------------------------------------------------------- */
-
-let driverSubTab = 'access'
-
-/* -------------------------------------------------------
-    Drivers — Acceso (StoreDriverAccess)
-------------------------------------------------------- */
-
 async function renderDriversAccessView() {
 
   let access = []
-
   try {
     access = await authFetch('/store-driver-access/store') || []
-  }
-
-  catch (err) {
-    console.error(err)
-  }
-
+  } catch (err) { console.error(err) }
   if (!Array.isArray(access)) access = []
 
   const approved = access.filter(a => a.status === 'approved')
-  const blocked = access.filter(a => a.status === 'blocked')
-  const revoked = access.filter(a => a.status === 'revoked')
+  const blocked  = access.filter(a => a.status === 'blocked')
+  const revoked  = access.filter(a => a.status === 'revoked')
 
   return `
+    <div class="panel">
 
-    <div class="panel" style="padding:24px">
+      <div class="form-card" style="margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">Invitar repartidor</div>
+        <div id="inviteResult" style="display:none;margin-bottom:10px"></div>
+        <button id="generateInviteBtn" class="button" style="width:100%;background:#FF3008;color:#fff;font-weight:700">🔗 Generar link de invitación</button>
+      </div>
 
-      <h2 style="color:#0891B2">
-        🔐 Acceso Repartidores
-      </h2>
-
-      <div class="card" style="
-        background:#111827;
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:24px;
-      ">
-
-        <h3 style="color:white;margin-bottom:12px">
-          🔍 Aprobar repartidor
-        </h3>
-
-        <div id="lookupResult" style="display:none;margin-bottom:12px"></div>
-
-        <div style="display:flex;gap:10px">
-          <input
-            id="lookupEmail"
-            class="input"
-            type="email"
-            placeholder="Email del repartidor"
-            required
-            style="flex:1"
-          >
-          <button
-            id="lookupDriverBtn"
-            style="
-              padding:12px 24px;
-              background:#0891B2;
-              color:white;
-              border:none;
-              border-radius:10px;
-              font-size:15px;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >
-            🔍 Buscar
-          </button>
+      <div class="form-card" style="margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">Buscar repartidor</div>
+        <div id="lookupResult" style="display:none;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <input id="lookupEmail" class="input" type="email" placeholder="Email del repartidor" style="flex:1;margin:0">
+          <button id="lookupDriverBtn" class="button" style="flex-shrink:0;padding:13px 18px">🔍</button>
         </div>
-
       </div>
 
       ${approved.length > 0 ? `
-        <h4 style="color:#10B981;margin:16px 0 8px 0">
-          ✅ Aprobados (${approved.length})
-        </h4>
+        <div style="display:flex;align-items:center;gap:8px;margin:12px 0 8px">
+          <span style="background:#DCFCE7;color:#16A34A;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">Aprobados</span>
+          <span style="font-size:13px;color:#888;font-weight:600">${approved.length}</span>
+        </div>
         ${approved.map(a => `
-          <div class="card" style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            flex-wrap:wrap;
-            gap:12px;
-            border-left:6px solid #10B981;
-          ">
-            <div>
-              <div style="font-size:18px;font-weight:bold">
-                🛵 ${a.driverId.substring(0, 8)}…
+          <div class="card" style="border-left:4px solid #22C55E">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:#1A1A1A">🛵 ${a.driver?.name || a.driverId.substring(0,8)+'…'}</div>
+                <div style="font-size:13px;color:#888;margin-top:2px">${a.driver?.email || ''} ${a.driver?.vehicle ? '· '+a.driver.vehicle : ''}</div>
+                <div style="font-size:13px;color:#888;margin-top:3px">📦 ${a.completedOrders} entregas · ❌ ${a.cancelledOrders} cancelaciones${a.incidentCount > 0 ? ` · ⚠️ ${a.incidentCount} incidencias` : ''}</div>
+                <div style="font-size:12px;color:#AAA;margin-top:2px">${a.approvedAt ? new Date(a.approvedAt).toLocaleDateString() : '—'}</div>
               </div>
-              <div style="margin-top:4px;color:#9CA3AF;font-size:13px">
-                📦 ${a.completedOrders} entregas · ❌ ${a.cancelledOrders} cancelaciones
-                ${a.incidentCount > 0 ? `· ⚠️ ${a.incidentCount} incidencias` : ''}
+              <div style="display:flex;gap:8px">
+                <button class="link-revoke button button-sm button-warning" data-driver="${a.driverId}">Revocar</button>
+                <button class="link-block button button-sm button-danger" data-driver="${a.driverId}">Bloquear</button>
               </div>
-              <div style="margin-top:2px;color:#6B7280;font-size:12px">
-                🕐 ${a.approvedAt ? new Date(a.approvedAt).toLocaleDateString() : '—'}
-              </div>
-            </div>
-            <div style="display:flex;gap:8px">
-              <button
-                class="link-revoke"
-                data-driver="${a.driverId}"
-                style="
-                  padding:8px 16px;
-                  background:#D97706;
-                  color:white;
-                  border:none;
-                  border-radius:8px;
-                  cursor:pointer;
-                  font-size:13px;
-                "
-              >
-                Revocar
-              </button>
-              <button
-                class="link-block"
-                data-driver="${a.driverId}"
-                style="
-                  padding:8px 16px;
-                  background:#DC2626;
-                  color:white;
-                  border:none;
-                  border-radius:8px;
-                  cursor:pointer;
-                  font-size:13px;
-                "
-              >
-                Bloquear
-              </button>
             </div>
           </div>
         `).join('')}
       ` : ''}
 
       ${blocked.length > 0 ? `
-        <h4 style="color:#EF4444;margin:16px 0 8px 0">
-          🔴 Bloqueados (${blocked.length})
-        </h4>
+        <div style="display:flex;align-items:center;gap:8px;margin:12px 0 8px">
+          <span style="background:#FEE2E2;color:#DC2626;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">Bloqueados</span>
+          <span style="font-size:13px;color:#888;font-weight:600">${blocked.length}</span>
+        </div>
         ${blocked.map(a => `
-          <div class="card" style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            flex-wrap:wrap;
-            gap:12px;
-            border-left:6px solid #EF4444;
-          ">
-            <div>
-              <div style="font-size:18px;font-weight:bold;color:#EF4444">
-                🛵 ${a.driverId.substring(0, 8)}…
-              </div>
-              <div style="margin-top:2px;color:#6B7280;font-size:12px">
-                🕐 ${a.blockedAt ? new Date(a.blockedAt).toLocaleDateString() : '—'}
-              </div>
-            </div>
+          <div class="card" style="border-left:4px solid #EF4444">
+            <div style="font-size:15px;font-weight:800;color:#EF4444">🛵 ${a.driver?.name || a.driverId.substring(0,8)+'…'}</div>
+            <div style="font-size:13px;color:#AAA;margin-top:2px">${a.driver?.email || ''}</div>
+            <div style="font-size:12px;color:#AAA;margin-top:2px">${a.blockedAt ? new Date(a.blockedAt).toLocaleDateString() : '—'}</div>
           </div>
         `).join('')}
       ` : ''}
 
       ${revoked.length > 0 ? `
-        <h4 style="color:#F59E0B;margin:16px 0 8px 0">
-          ⏸️ Revocados (${revoked.length})
-        </h4>
+        <div style="display:flex;align-items:center;gap:8px;margin:12px 0 8px">
+          <span style="background:#FEF9C3;color:#CA8A04;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">Revocados</span>
+          <span style="font-size:13px;color:#888;font-weight:600">${revoked.length}</span>
+        </div>
         ${revoked.map(a => `
-          <div class="card" style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            flex-wrap:wrap;
-            gap:12px;
-            border-left:6px solid #F59E0B;
-          ">
+          <div class="card" style="border-left:4px solid #F59E0B;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
             <div>
-              <div style="font-size:18px;font-weight:bold">
-                🛵 ${a.driverId.substring(0, 8)}…
-              </div>
-              <div style="margin-top:2px;color:#6B7280;font-size:12px">
-                🕐 ${a.revokedAt ? new Date(a.revokedAt).toLocaleDateString() : '—'}
-              </div>
+              <div style="font-size:15px;font-weight:800;color:#1A1A1A">🛵 ${a.driver?.name || a.driverId.substring(0,8)+'…'}</div>
+              <div style="font-size:13px;color:#AAA;margin-top:2px">${a.driver?.email || ''}</div>
+              <div style="font-size:12px;color:#AAA;margin-top:2px">${a.revokedAt ? new Date(a.revokedAt).toLocaleDateString() : '—'}</div>
             </div>
-            <button
-              class="link-reapprove"
-              data-driver="${a.driverId}"
-              style="
-                padding:8px 16px;
-                background:#10B981;
-                color:white;
-                border:none;
-                border-radius:8px;
-                cursor:pointer;
-                font-size:13px;
-              "
-            >
-              Aprobar de nuevo
-            </button>
+            <button class="link-reapprove button button-sm button-success" data-driver="${a.driverId}">Aprobar de nuevo</button>
           </div>
         `).join('')}
       ` : ''}
 
       ${access.length === 0 ? `
-        <div class="card" style="background:#1F2937;text-align:center;padding:40px">
-          <div style="font-size:48px;margin-bottom:12px">🔐</div>
-          <div style="color:#9CA3AF">Sin relaciones con repartidores</div>
+        <div class="empty-state">
+          <div class="empty-icon">🔐</div>
+          <p>Sin relaciones con repartidores</p>
         </div>
       ` : ''}
 
     </div>
-
   `
 }
-
-/* -------------------------------------------------------
-    Drivers — Historial (existing /orders/store-drivers)
-------------------------------------------------------- */
 
 async function renderDriversHistoryView() {
-
   let drivers = []
-
   try {
     drivers = await authFetch('/orders/store-drivers') || []
-  }
-
-  catch (err) {
-    console.error(err)
-  }
-
-  if (!Array.isArray(drivers)) {
-    drivers = []
-  }
+  } catch (err) { console.error(err) }
+  if (!Array.isArray(drivers)) drivers = []
 
   return `
-
-    <div class="panel" style="padding:24px">
-
-      <h2 style="color:#6B7280">
-        📜 Historial Repartidores
-      </h2>
-
+    <div class="panel">
       ${drivers.length === 0 ? `
-
-        <div class="card" style="background:#1F2937;text-align:center;padding:40px">
-          <div style="font-size:48px;margin-bottom:12px">🛵</div>
-          <div style="color:#9CA3AF">Sin repartidores activos</div>
+        <div class="empty-state">
+          <div class="empty-icon">🛵</div>
+          <p>Sin repartidores activos</p>
         </div>
-
       ` : drivers.map(d => `
-
-        <div class="card" style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          flex-wrap:wrap;
-          gap:12px;
-        ">
-
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
-            <div style="font-size:18px;font-weight:bold">
-              🛵 ${d.name}
-            </div>
-            <div style="margin-top:6px;color:#9CA3AF;font-size:13px">
-              🚗 ${d.vehicle || 'N/A'} · ⚖️ ${d.maxWeightKg ?? '?'} KG
-            </div>
+            <div style="font-size:16px;font-weight:800;color:#1A1A1A">🛵 ${d.name}</div>
+            <div style="font-size:13px;color:#888;margin-top:3px">🚗 ${d.vehicle || 'N/A'} · ⚖️ ${d.maxWeightKg ?? '?'} kg</div>
           </div>
-
           <div style="text-align:right">
-            <div style="font-weight:bold;color:${d.isAvailable ? '#10B981' : '#EF4444'}">
-              ${d.isAvailable ? '🟢 Disponible' : '🔴 Ocupado'}
-            </div>
-            <div style="margin-top:4px;color:#9CA3AF;font-size:13px">
-              📦 ${d.totalOrders} pedidos
-            </div>
+            <span style="
+              display:inline-block;
+              background:${d.isAvailable ? '#DCFCE7' : '#FEE2E2'};
+              color:${d.isAvailable ? '#16A34A' : '#DC2626'};
+              font-size:12px;font-weight:700;
+              padding:4px 10px;border-radius:20px;
+            ">${d.isAvailable ? '🟢 Disponible' : '🔴 Ocupado'}</span>
+            <div style="font-size:13px;color:#888;margin-top:4px">📦 ${d.totalOrders} pedidos</div>
           </div>
-
         </div>
-
       `).join('')}
-
     </div>
-
   `
 }
 
-/* -------------------------------------------------------
-    Drivers — Main view (sub-tab router)
-------------------------------------------------------- */
-
 async function renderDriversView() {
-
   const subTabs = `
-    <div style="display:flex;gap:10px;margin-bottom:16px">
-      <button
-        id="driverSubAccess"
-        style="
-          flex:1;
-          padding:12px;
-          border:none;
-          border-radius:10px;
-          cursor:pointer;
-          font-weight:bold;
-          font-size:15px;
-          background:${driverSubTab === 'access' ? '#0891B2' : '#374151'};
-          color:white;
-        "
-      >
-        🔐 Acceso
-      </button>
-      <button
-        id="driverSubHistory"
-        style="
-          flex:1;
-          padding:12px;
-          border:none;
-          border-radius:10px;
-          cursor:pointer;
-          font-weight:bold;
-          font-size:15px;
-          background:${driverSubTab === 'history' ? '#6B7280' : '#374151'};
-          color:white;
-        "
-      >
-        📜 Historial
-      </button>
+    <div style="display:flex;gap:8px;padding:12px 16px 0;background:#F8F8F8">
+      <button id="driverSubAccess" style="
+        flex:1;padding:10px;border:none;border-radius:10px;cursor:pointer;
+        font-family:DM Sans,sans-serif;font-weight:700;font-size:14px;
+        background:${driverSubTab === 'access' ? '#FF3008' : '#fff'};
+        color:${driverSubTab === 'access' ? '#fff' : '#888'};
+        box-shadow:0 1px 4px rgba(0,0,0,0.07);
+      ">🔐 Acceso</button>
+      <button id="driverSubHistory" style="
+        flex:1;padding:10px;border:none;border-radius:10px;cursor:pointer;
+        font-family:DM Sans,sans-serif;font-weight:700;font-size:14px;
+        background:${driverSubTab === 'history' ? '#FF3008' : '#fff'};
+        color:${driverSubTab === 'history' ? '#fff' : '#888'};
+        box-shadow:0 1px 4px rgba(0,0,0,0.07);
+      ">📜 Historial</button>
     </div>
   `
-
   const content = driverSubTab === 'access'
     ? await renderDriversAccessView()
     : await renderDriversHistoryView()
-
   return subTabs + content
 }
 
 /* #########################################################
-   18d. VIEW MÉTRICAS
+    16b. RENDER CONFIG VIEW (⚙️ Tienda)
 ######################################################### */
 
 async function renderMetricsView() {
@@ -1301,515 +1134,165 @@ async function renderMetricsView() {
 
   try {
     metrics = await authFetch('/orders/store-metrics') || metrics
-  }
-
-  catch (err) {
-    console.error(err)
-  }
+  } catch (err) { console.error(err) }
 
   const isOverloaded = metrics.maxActiveDeliveries != null && metrics.activeOrders >= metrics.maxActiveDeliveries
 
   return `
-
-    <div class="panel" style="padding:24px">
+    <div class="panel">
 
       ${isOverloaded ? `
-        <div style="
-          background:#7F1D1D;
-          border:2px solid #EF4444;
-          border-radius:12px;
-          padding:16px;
-          margin-bottom:16px;
-          color:#FCA5A5;
-          font-weight:bold;
-          text-align:center;
-          font-size:15px;
-        ">
-          ⚠️ Capacidad excedida: ${metrics.activeOrders} pedidos activos (máx. ${metrics.maxActiveDeliveries})
+        <div style="background:#FEE2E2;border:2px solid #EF4444;border-radius:12px;padding:14px 16px;margin-bottom:16px;color:#DC2626;font-weight:700;font-size:14px;">
+          ⚠️ Capacidad excedida: ${metrics.activeOrders} activos (máx. ${metrics.maxActiveDeliveries})
         </div>
       ` : ''}
 
-      <h2 style="color:#D97706">
-        📊 Métricas
-      </h2>
-
-      <div style="
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-        gap:16px;
-        margin-bottom:24px;
-      ">
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#60A5FA">
-            ${metrics.today.total}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            📋 Pedidos hoy
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#10B981">
-            ${metrics.today.delivered}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            ✅ Entregados hoy
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#EF4444">
-            ${metrics.today.cancelled}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            ❌ Cancelados hoy
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#F59E0B">
-            ${metrics.today.pending}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            ⏳ Pendientes hoy
-          </div>
-        </div>
-
+      <div style="margin-bottom:16px">
+        <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Hoy</div>
+        <div style="font-size:22px;font-weight:800;color:#1A1A1A">Resumen del día</div>
       </div>
 
-      <div style="
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-        gap:16px;
-      ">
-
-        <div style="
-          background:#065F46;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold">
-            💰 $${metrics.deliveryFeesTotal}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            🚚 Delivery fees totales
-          </div>
-        </div>
-
-        <div style="
-          background:#1E3A5F;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold">
-            💲 $${metrics.revenueTotal}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            📈 Ingresos totales
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#9CA3AF">
-            ${metrics.ordersCount}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            📦 Pedidos totales
-          </div>
-        </div>
-
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-value" style="color:#1A1A1A">${metrics.today.total}</div><div class="stat-label">Pedidos hoy</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#22C55E">${metrics.today.delivered}</div><div class="stat-label">Entregados</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#EF4444">${metrics.today.cancelled}</div><div class="stat-label">Cancelados</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#F59E0B">${metrics.today.pending}</div><div class="stat-label">Pendientes</div></div>
       </div>
 
-      <div style="
-        display:grid;
-        grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-        gap:16px;
-        margin-top:16px;
-      ">
+      <div style="height:1px;background:#F0F0F0;margin:16px 0"></div>
+      <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">Acumulado</div>
 
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#22D3EE">
-            ${metrics.avgDeliveryMinutes != null ? metrics.avgDeliveryMinutes + 'm' : '—'}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            🚚 Promedio entrega
-          </div>
-        </div>
+      <div class="stats-grid">
+        <div class="stat-card" style="background:#FFF7ED;border:1.5px solid #FED7AA"><div class="stat-value" style="color:#EA580C">$${metrics.deliveryFeesTotal}</div><div class="stat-label" style="color:#EA580C">Delivery fees</div></div>
+        <div class="stat-card" style="background:#F0FDF4;border:1.5px solid #BBF7D0"><div class="stat-value" style="color:#16A34A">$${metrics.revenueTotal}</div><div class="stat-label" style="color:#16A34A">Ingresos totales</div></div>
+        <div class="stat-card"><div class="stat-value">${metrics.ordersCount}</div><div class="stat-label">Pedidos totales</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#EF4444">${metrics.cancellationRate != null ? metrics.cancellationRate + "%" : "—"}</div><div class="stat-label">Cancelación</div></div>
+      </div>
 
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#A78BFA">
-            ${metrics.avgClaimMinutes != null ? metrics.avgClaimMinutes + 'm' : '—'}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            🛵 Tiempo en asignar
-          </div>
-        </div>
+      <div style="height:1px;background:#F0F0F0;margin:16px 0"></div>
+      <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px">Tiempos y actividad</div>
 
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#F472B6">
-            ${metrics.cancellationRate != null ? metrics.cancellationRate + '%' : '—'}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            ❌ Tasa de cancelación
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#34D399">
-            ${metrics.activeDrivers ?? '—'}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            🛵 Repartidores activos
-          </div>
-        </div>
-
-        <div style="
-          background:#1F2937;
-          border-radius:16px;
-          padding:24px;
-          text-align:center;
-        ">
-          <div style="font-size:36px;font-weight:bold;color:#FBBF24">
-            ${metrics.activeOrders ?? '—'}
-          </div>
-          <div style="margin-top:8px;color:#9CA3AF;font-size:14px">
-            📋 Pedidos activos
-          </div>
-        </div>
-
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-value" style="color:#0EA5E9">${metrics.avgDeliveryMinutes != null ? metrics.avgDeliveryMinutes + "m" : "—"}</div><div class="stat-label">Entrega prom.</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#8B5CF6">${metrics.avgClaimMinutes != null ? metrics.avgClaimMinutes + "m" : "—"}</div><div class="stat-label">Asignación prom.</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#22C55E">${metrics.activeDrivers ?? "—"}</div><div class="stat-label">Repartidores</div></div>
+        <div class="stat-card"><div class="stat-value" style="color:#FF3008">${metrics.activeOrders ?? "—"}</div><div class="stat-label">Pedidos activos</div></div>
       </div>
 
     </div>
-
   `
 }
-
-/* #########################################################
-    16b. RENDER CONFIG VIEW (⚙️ Tienda)
-######################################################### */
 
 async function renderConfigView() {
 
   let config = null
-
   try {
     config = await authFetch('/store-config/my')
-  }
-
-  catch (err) {
-    console.error(err)
-  }
+  } catch (err) { console.error(err) }
 
   return `
+    <div class="panel">
 
-    <div class="panel" style="padding:24px">
-
-      <h2 style="color:#9CA3AF">
-        ⚙️ Configuración de Tienda
-      </h2>
-
-      <div class="card" style="
-        background:#111827;
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:24px;
-      ">
-
-        <h3 style="color:white;margin-bottom:16px">
-          🗺️ Ubicación
-        </h3>
-
-        <p style="color:#9CA3AF;font-size:13px;margin-bottom:8px">
-          Selecciona la ubicación de tu tienda en el mapa
-        </p>
-
-        <div
-          id="storeMapPicker"
-          style="
-            height:250px;
-            border-radius:12px;
-            border:2px solid #374151;
-            margin-bottom:8px;
-          "
-        ></div>
-
-        <div
-          id="storeLocationInfo"
-          style="color:#9CA3AF;font-size:12px;display:${config?.latitude ? 'block' : 'none'}"
-        >
-          📍 ${config?.latitude != null ? `${config.latitude.toFixed(4)}, ${config.longitude?.toFixed(4)}` : ''}
-        </div>
-
-        <input type="hidden" id="storeLatitude" value="${config?.latitude ?? ''}">
-        <input type="hidden" id="storeLongitude" value="${config?.longitude ?? ''}">
-
+      <div style="font-size:22px;font-weight:800;color:#1A1A1A;margin-bottom:16px;letter-spacing:-0.5px">
+        Configuración de tienda
       </div>
 
-      <div class="card" style="
-        background:#111827;
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:24px;
-      ">
+      <div class="form-card" style="margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">📍 Ubicación</div>
+        <p style="font-size:13px;color:#888;margin:0 0 10px">Selecciona la ubicación de tu tienda en el mapa</p>
+        <div id="storeMapPicker" style="height:220px;border-radius:12px;border:1.5px solid #E8E8E8;margin-bottom:8px"></div>
+        <div id="storeLocationInfo" style="color:#888;font-size:12px;display:${config?.latitude ? 'block' : 'none'}">
+          📍 ${config?.latitude != null ? `${config.latitude.toFixed(4)}, ${config.longitude?.toFixed(4)}` : ''}
+        </div>
+        <input type="hidden" id="storeLatitude" value="${config?.latitude ?? ''}">
+        <input type="hidden" id="storeLongitude" value="${config?.longitude ?? ''}">
+      </div>
 
-        <h3 style="color:white;margin-bottom:16px">
-          💰 Tarifas de delivery
-        </h3>
+      <div class="form-card">
+        <div style="font-size:14px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:16px">💰 Tarifas de delivery</div>
 
         <form id="configForm">
 
-          <div style="background:#1F2937;border:1px solid #374151;border-radius:12px;padding:16px;margin-bottom:16px">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <span style="font-size:16px">💰</span>
-              <span style="color:white;font-weight:bold;font-size:14px">Tarifa base</span>
-            </div>
-            <input
-              class="input"
-              type="number"
-              id="configBaseFee"
-              placeholder="0"
-              step="0.01"
-              value="${config?.baseDeliveryFee ?? 20}"
-              style="width:100%;font-size:16px;padding:12px"
-            >
-            <div style="color:#6B7280;font-size:12px;margin-top:6px">
-              Pago mínimo estimado al repartidor
-            </div>
+          <div style="margin-bottom:14px">
+            <label style="font-size:13px;font-weight:700;color:#444;display:block;margin-bottom:6px">Tarifa base</label>
+            <input class="input" type="number" id="configBaseFee" placeholder="0" step="0.01" value="${config?.baseDeliveryFee ?? 20}" style="margin:0">
+            <div style="font-size:12px;color:#AAA;margin-top:4px">Pago mínimo estimado al repartidor</div>
           </div>
 
-          <div style="background:#1F2937;border:1px solid #374151;border-radius:12px;padding:16px;margin-bottom:16px">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <span style="font-size:16px">📍</span>
-              <span style="color:white;font-weight:bold;font-size:14px">Extra por distancia</span>
-            </div>
+          <div style="margin-bottom:14px">
+            <label style="font-size:13px;font-weight:700;color:#444;display:block;margin-bottom:6px">Extra por distancia</label>
             <div style="display:flex;align-items:center;gap:8px">
-              <input
-                class="input"
-                type="number"
-                id="configFeePerKm"
-                placeholder="0"
-                step="0.01"
-                value="${config?.feePerKm ?? 5}"
-                style="flex:1;font-size:16px;padding:12px"
-              >
-              <span style="color:#9CA3AF;font-size:14px;white-space:nowrap">por km</span>
+              <input class="input" type="number" id="configFeePerKm" placeholder="0" step="0.01" value="${config?.feePerKm ?? 5}" style="flex:1;margin:0">
+              <span style="font-size:13px;color:#888;white-space:nowrap;font-weight:600">por km</span>
             </div>
-            <div style="color:#6B7280;font-size:12px;margin-top:6px">
-              Se suma por cada kilómetro aproximado
-            </div>
+            <div style="font-size:12px;color:#AAA;margin-top:4px">Se suma por cada kilómetro aproximado</div>
           </div>
 
-          <div style="background:#1F2937;border:1px solid #374151;border-radius:12px;padding:16px;margin-bottom:16px">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <span style="font-size:16px">📦</span>
-              <span style="color:white;font-weight:bold;font-size:14px">Extra por peso</span>
-            </div>
+          <div style="margin-bottom:14px">
+            <label style="font-size:13px;font-weight:700;color:#444;display:block;margin-bottom:6px">Extra por peso</label>
             <div style="display:flex;align-items:center;gap:8px">
-              <input
-                class="input"
-                type="number"
-                id="configFeePerKg"
-                placeholder="0"
-                step="0.01"
-                value="${config?.feePerKg ?? 3}"
-                style="flex:1;font-size:16px;padding:12px"
-              >
-              <span style="color:#9CA3AF;font-size:14px;white-space:nowrap">por kg</span>
+              <input class="input" type="number" id="configFeePerKg" placeholder="0" step="0.01" value="${config?.feePerKg ?? 3}" style="flex:1;margin:0">
+              <span style="font-size:13px;color:#888;white-space:nowrap;font-weight:600">por kg</span>
             </div>
-            <div style="color:#6B7280;font-size:12px;margin-top:6px">
-              Se suma según el peso del pedido
+            <div style="font-size:12px;color:#AAA;margin-top:4px">Se suma según el peso del pedido</div>
+          </div>
+
+          <div style="background:#FFF7ED;border:1.5px solid #FED7AA;border-radius:12px;padding:14px;margin-bottom:16px;font-size:13px;color:#92400E;line-height:1.6">
+            Ejemplo: pedido de 2 km y 1 kg<br>
+            → repartidor recibiría aprox. <strong>$${(config?.baseDeliveryFee ?? 20) + (config?.feePerKm ?? 5) * 2 + (config?.feePerKg ?? 3)}</strong>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+            <div>
+              <label style="font-size:13px;font-weight:700;color:#444;display:block;margin-bottom:6px">Distancia máx. (km)</label>
+              <input class="input" type="number" id="configMaxDistance" placeholder="—" step="0.1" value="${config?.maxDeliveryDistanceKm ?? ''}" style="margin:0">
+            </div>
+            <div>
+              <label style="font-size:13px;font-weight:700;color:#444;display:block;margin-bottom:6px">Capacidad máx.</label>
+              <input class="input" type="number" id="configMaxDeliveries" placeholder="—" step="1" value="${config?.maxActiveDeliveries ?? ''}" style="margin:0">
             </div>
           </div>
 
-          <div
-            id="feePreview"
+          <div style="height:1px;background:#F0F0F0;margin:16px 0"></div>
 
-            style="
-              background:#0F172A;
-              border:1px solid #1E293B;
-              border-radius:12px;
-              padding:14px 16px;
-              margin-bottom:18px;
-              color:#94A3B8;
-              font-size:13px;
-              line-height:1.6;
-            "
-          >
-   Ejemplo real:<br>
-  Pedido de 2 km y 1 kg<br>
-  → repartidor recibiría aprox:
-  <strong style="color:white">
-    $${(config?.baseDeliveryFee ?? 20)
-      + (config?.feePerKm ?? 5) * 2
-      + (config?.feePerKg ?? 3)}
-  </strong>
-</div>
-
-<div style="
-  color:#6B7280;
-  font-size:11px;
-  line-height:1.5;
-  margin-bottom:18px;
-  opacity:0.8;
-">
-  Estos valores ayudan a estimar el pago sugerido para el repartidor.
-  La tienda decide la compensación real.
-</div>
-
-          <div style="display:flex;gap:12px;margin-bottom:12px">
-            <input
-              class="input"
-              type="number"
-              id="configMaxDistance"
-              placeholder="Distancia máxima (km)"
-              step="0.1"
-              value="${config?.maxDeliveryDistanceKm ?? ''}"
-              style="flex:1"
-            >
-            <input
-              class="input"
-              type="number"
-              id="configMaxDeliveries"
-              placeholder="Capacidad máxima"
-              step="1"
-              value="${config?.maxActiveDeliveries ?? ''}"
-              style="flex:1"
-            >
-          </div>
-
-          <h4 style="color:white;margin:16px 0 8px 0">
-            💳 Métodos de pago
-          </h4>
-
-          <div style="display:flex;gap:16px;margin-bottom:12px">
-            <label style="color:white;display:flex;align-items:center;gap:6px">
-              <input
-                type="checkbox"
-                id="configAcceptsCash"
-                ${config?.acceptsCash !== false ? 'checked' : ''}
-              >
-              💵 Efectivo
+          <div style="font-size:13px;font-weight:700;color:#444;margin-bottom:10px">💳 Métodos de pago</div>
+          <div style="display:flex;gap:16px;margin-bottom:16px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#1A1A1A;cursor:pointer">
+              <input type="checkbox" id="configAcceptsCash" ${config?.acceptsCash !== false ? 'checked' : ''}> 💵 Efectivo
             </label>
-            <label style="color:white;display:flex;align-items:center;gap:6px">
-              <input
-                type="checkbox"
-                id="configAcceptsCard"
-                ${config?.acceptsCard ? 'checked' : ''}
-              >
-              💳 Tarjeta
+            <label style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#1A1A1A;cursor:pointer">
+              <input type="checkbox" id="configAcceptsCard" ${config?.acceptsCard ? 'checked' : ''}> 💳 Tarjeta
             </label>
           </div>
 
-          <h4 style="color:white;margin:16px 0 8px 0">
-            🕐 Horario operativo
-          </h4>
+          <div style="height:1px;background:#F0F0F0;margin:16px 0"></div>
 
-          <div style="display:flex;gap:12px;margin-bottom:12px">
-            <input
-              class="input"
-              type="time"
-              id="configOpensAt"
-              value="${config?.opensAt ?? '09:00'}"
-              style="flex:1"
-            >
-            <input
-              class="input"
-              type="time"
-              id="configClosesAt"
-              value="${config?.closesAt ?? '18:00'}"
-              style="flex:1"
-            >
+          <div style="font-size:13px;font-weight:700;color:#444;margin-bottom:10px">🕐 Horario operativo</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+            <input class="input" type="time" id="configOpensAt" value="${config?.opensAt ?? '09:00'}" style="margin:0">
+            <input class="input" type="time" id="configClosesAt" value="${config?.closesAt ?? '18:00'}" style="margin:0">
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
             ${['mon','tue','wed','thu','fri','sat','sun'].map(d => {
               const labels = {mon:'Lun',tue:'Mar',wed:'Mié',thu:'Jue',fri:'Vie',sat:'Sáb',sun:'Dom'}
               const activeDays = config?.activeDays ? JSON.parse(config.activeDays) : ['mon','tue','wed','thu','fri']
               return `
-                <label style="color:white;display:flex;align-items:center;gap:4px;font-size:13px">
-                  <input
-                    type="checkbox"
-                    class="config-day"
-                    value="${d}"
-                    ${activeDays.includes(d) ? 'checked' : ''}
-                  >
+                <label style="display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#444;cursor:pointer">
+                  <input type="checkbox" class="config-day" value="${d}" ${activeDays.includes(d) ? 'checked' : ''}>
                   ${labels[d]}
                 </label>
               `
             }).join('')}
           </div>
 
-          <button
-            type="submit"
-            style="
-              width:100%;
-              padding:14px;
-              background:#6B7280;
-              color:white;
-              border:none;
-              border-radius:12px;
-              font-size:16px;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >
+          <button type="submit" class="button" style="width:100%;padding:15px;font-size:16px;border-radius:14px;background:#1A1A1A">
             💾 Guardar configuración
           </button>
 
         </form>
-
       </div>
-
     </div>
-
   `
 }
 
@@ -1817,578 +1300,445 @@ async function renderConfigView() {
     17. RENDER ORDERS VIEW
 ######################################################### */
 
+function formatOrderAge(mins) {
+  if (mins < 60) return mins + 'm'
+  const h = Math.floor(mins / 60)
+  return h + 'h ' + (mins % 60) + 'm'
+}
+
+function getSlaClass(mins) {
+  if (mins >= 45) return 'sla-crit'
+  if (mins >= 30) return 'sla-err'
+  if (mins >= 15) return 'sla-warn'
+  return 'sla-ok'
+}
+
+function getSlaLabel(mins, status) {
+  const activeStatuses = ['pending_driver', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'driver_assigned', 'delivery_attempted', 'customer_unreachable']
+  const label = formatOrderAge(mins)
+  if (mins > 30 && activeStatuses.includes(status)) return label + ' — retrasado'
+  return label
+}
+
+function updateTimers() {
+  document.querySelectorAll('.order-timer[data-ts]').forEach(el => {
+    const ts = new Date(el.dataset.ts).getTime()
+    const mins = Math.round((Date.now() - ts) / 60000)
+    el.textContent = getSlaLabel(mins, el.dataset.status || '')
+    el.className = 'order-timer ' + getSlaClass(mins)
+  })
+}
+
+function scrollActiveTabIntoView() {
+  const activeBtn = document.querySelector(`.orders-subtab[data-subtab="${ordersSubTab}"]`)
+  if (!activeBtn) return
+  const parent = activeBtn.closest('[style*="overflow-x:auto"]')
+  if (!parent) return
+  const pr = parent.getBoundingClientRect()
+  const br = activeBtn.getBoundingClientRect()
+  if (br.left >= pr.left && br.right <= pr.right) return
+  requestAnimationFrame(() => {
+    activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  })
+}
+
+function getOrdersTabStatuses(tab) {
+  const map = {
+    nuevos:     ['pending_driver'],
+    preparando: ['preparing'],
+    listos:     ['ready_for_pickup'],
+    enruta:     ['picked_up', 'on_the_way', 'driver_assigned'],
+    historial:  ['delivered', 'cancelled_driver', 'CANCELLED'],
+    retrasados: ['pending_driver', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'driver_assigned', 'delivery_attempted', 'customer_unreachable'],
+  }
+  return map[tab] || []
+}
+
+function getTabLabel(tab) {
+  const labels = {
+    nuevos:     'Nuevos',
+    preparando: 'Preparando',
+    listos:     'Listos',
+    enruta:     'En ruta',
+    historial:  'Historial',
+  }
+  return labels[tab] || tab
+}
+
+function getTabIcon(tab) {
+  const icons = {
+    nuevos:     '🆕',
+    preparando: '👨‍🍳',
+    listos:     '📦',
+    enruta:     '🚚',
+    historial:  '📋',
+  }
+  return icons[tab] || '📋'
+}
+
 async function renderOrdersView() {
 
   let orders = []
-
   try {
     orders = await loadOrders() || []
-  }
-
-  catch (err) {
-    console.error(err)
-  }
-
-  if (!Array.isArray(orders)) {
-    orders = []
-  }
+  } catch (err) { console.error(err) }
+  if (!Array.isArray(orders)) orders = []
 
   let products = []
-
   try {
     products = await loadProducts() || []
+  } catch (err) { console.error(err) }
+  if (!Array.isArray(products)) products = []
+
+  const ageMinutes = (o) =>
+    Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)
+
+  /* ── KPIs ── */
+  const activeStatuses = ['pending_driver', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'driver_assigned', 'delivery_attempted', 'customer_unreachable']
+  const activeOrders = orders.filter(o => activeStatuses.includes(o.status))
+  const todayOrders = orders.filter(o => {
+    const d = new Date(o.createdAt)
+    const now = new Date()
+    return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
+  })
+  const todayTotal = todayOrders.reduce((sum, o) => sum + (o.total || 0), 0)
+  const enRutaOrders = orders.filter(o => o.status === 'picked_up' || o.status === 'on_the_way')
+  const delayedOrders = orders.filter(o => {
+    if (['delivered', 'cancelled_driver', 'CANCELLED'].includes(o.status)) return false
+    const mins = ageMinutes(o)
+    return mins > 30
+  })
+
+  const kpis = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <div class="stat-card stat-card-clickable${ordersSubTab === 'nuevos' ? ' stat-card-active' : ''}" data-kpi="nuevos" style="padding:10px">
+        <div class="stat-value" style="font-size:20px">${activeOrders.length}</div>
+        <div class="stat-label">Activos</div>
+      </div>
+      <div class="stat-card stat-card-clickable${ordersSubTab === 'historial' ? ' stat-card-active' : ''}" data-kpi="historial" style="padding:10px">
+        <div class="stat-value" style="font-size:20px">$${todayTotal}</div>
+        <div class="stat-label">Hoy</div>
+      </div>
+      <div class="stat-card stat-card-clickable${ordersSubTab === 'enruta' ? ' stat-card-active' : ''}" data-kpi="enruta" style="padding:10px">
+        <div class="stat-value" style="font-size:20px;color:#2563EB">${enRutaOrders.length}</div>
+        <div class="stat-label">En ruta</div>
+      </div>
+      <div class="stat-card stat-card-clickable${ordersSubTab === 'retrasados' ? ' stat-card-active' : ''}${delayedOrders.length > 0 ? ' stat-card-severity' : ''}" data-kpi="retrasados" style="padding:10px">
+        <div class="stat-value" style="font-size:20px;${delayedOrders.length > 0 ? 'color:#EF4444' : ''}">${delayedOrders.length}</div>
+        <div class="stat-label">Retrasados</div>
+      </div>
+    </div>
+  `
+
+  /* ── Alert strip ── */
+  const alertItems = []
+  if (delayedOrders.length > 0) {
+    alertItems.push({ type: 'danger', text: `⚠️ ${delayedOrders.length} pedido${delayedOrders.length > 1 ? 's' : ''} retrasado${delayedOrders.length > 1 ? 's' : ''}` })
+  }
+  const unassignedActive = orders.filter(o => activeStatuses.includes(o.status) && !o.driverId).length
+  if (unassignedActive > 0) {
+    alertItems.push({ type: 'warning', text: `🛵 ${unassignedActive} repartidor${unassignedActive > 1 ? 'es' : ''} esperando asignación` })
+  }
+  const alertStripHtml = alertItems.length > 0 ? `
+    ${alertItems.map(item => `
+      <div class="alert-strip alert-strip-${item.type}">${item.text}</div>
+    `).join('')}
+  ` : ''
+
+  /* ── Horizontal tabs ── */
+  const tabKeys = ['nuevos', 'preparando', 'listos', 'enruta', 'historial']
+  const tabCounts = {}
+  tabKeys.forEach(key => {
+    const statuses = getOrdersTabStatuses(key)
+    tabCounts[key] = orders.filter(o => statuses.includes(o.status)).length
+  })
+
+  const ordersTabsHtml = `
+    <div class="orders-tabs-wrapper">
+      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;padding-right:16px;-webkit-overflow-scrolling:touch">
+        ${tabKeys.map(key => {
+          const count = tabCounts[key]
+          const isActive = ordersSubTab === key
+          return `
+            <button
+              class="orders-subtab"
+              data-subtab="${key}"
+              style="
+                flex-shrink:0;
+                display:flex;
+                align-items:center;
+                gap:3px;
+                padding:5px 10px;
+                border:none;
+                border-radius:14px;
+                cursor:pointer;
+                font-family:DM Sans,sans-serif;
+                font-size:11px;
+                font-weight:700;
+                background:${isActive ? '#FF3008' : '#fff'};
+                color:${isActive ? '#fff' : '#888'};
+                box-shadow:0 1px 3px rgba(0,0,0,0.07);
+                transition:all 0.15s;
+              "
+            >
+              <span style="font-size:12px;line-height:1">${getTabIcon(key)}</span>
+              <span>${getTabLabel(key)}</span>
+              ${count > 0 ? `
+                <span style="
+                  display:inline-flex;
+                  align-items:center;
+                  justify-content:center;
+                  min-width:16px;
+                  height:16px;
+                  padding:0 4px;
+                  border-radius:8px;
+                  background:${isActive ? 'rgba(255,255,255,0.25)' : '#F0F0F0'};
+                  color:${isActive ? '#fff' : '#888'};
+                  font-size:9px;
+                  font-weight:800;
+                  font-variant-numeric:tabular-nums;
+                  line-height:1;
+                ">${count}</span>
+              ` : ''}
+            </button>
+          `
+        }).join('')}
+      </div>
+    </div>
+  `
+
+  /* ── Form (hidden by default, shown via FAB) ── */
+  const formHtml = orderFormOpen ? `
+    <div class="form-card" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-size:16px;font-weight:800;color:#1A1A1A">Nuevo pedido</div>
+        <button id="closeFormBtn" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888;padding:4px">✕</button>
+      </div>
+      <form id="orderForm">
+        <input class="input" type="text" id="customer" placeholder="Nombre del cliente" required>
+        <input class="input" type="tel" id="customerPhone" placeholder="📞 Teléfono del cliente">
+        <textarea
+          id="deliveryInstructions"
+          placeholder="📝 Instrucciones de entrega"
+          style="width:100%;padding:13px 16px;border:1.5px solid #E8E8E8;border-radius:12px;margin-bottom:10px;font-size:15px;font-family:DM Sans,sans-serif;color:#1A1A1A;background:#FAFAFA;outline:none;resize:vertical;min-height:70px;box-sizing:border-box"
+        ></textarea>
+        <input class="input" type="text" id="address" placeholder="Dirección" required>
+        <div style="margin-bottom:12px">
+          <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Ubicación en mapa</div>
+          <div id="mapPicker" style="height:220px;border-radius:12px;border:1.5px solid #E8E8E8;margin-bottom:6px"></div>
+          <div id="locationInfo" style="color:#888;font-size:12px;display:none"></div>
+          <input type="hidden" id="deliveryLatitude">
+          <input type="hidden" id="deliveryLongitude">
+        </div>
+        <div style="margin-bottom:14px">
+          <div style="font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">Productos</div>
+          ${products.map(p => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #F0F0F0">
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1A1A1A">${p.name}</div>
+                <div style="font-size:13px;color:#888">$${p.price}${p.weightKg ? ` · ${p.weightKg}kg` : ""}</div>
+              </div>
+              <input type="number" id="qty-${p.id}" min="0" max="${p.stock}" value="0" style="width:64px;padding:8px;border-radius:10px;border:1.5px solid #E8E8E8;background:#FAFAFA;color:#1A1A1A;text-align:center;font-size:15px;font-weight:700;outline:none">
+            </div>
+          `).join("")}
+        </div>
+        <button type="submit" class="button" style="width:100%;padding:15px;font-size:16px;border-radius:14px">+ Crear Pedido</button>
+      </form>
+    </div>
+  ` : ''
+
+  /* ── Filter orders by active tab ── */
+  const activeStatusesList = getOrdersTabStatuses(ordersSubTab)
+  let filteredOrders = orders.filter(o => activeStatusesList.includes(o.status))
+
+  if (ordersSubTab === 'retrasados') {
+    filteredOrders = filteredOrders.filter(o => {
+      if (['delivered', 'cancelled_driver', 'CANCELLED'].includes(o.status)) return false
+      return ageMinutes(o) > 30
+    })
   }
 
-  catch (err) {
-    console.error(err)
+  /* ── Card title for history tab ── */
+  const listTitle = ordersSubTab === 'historial' ? 'Historial de pedidos' : `${getTabLabel(ordersSubTab)} (${filteredOrders.length})`
+
+  /* ── Order cards ── */
+  const STATUS = {
+    pending_driver:      { label: "Esperando repartidor", color: "#6B7280",  bg: "#F3F4F6" },
+    preparing:           { label: "Preparando",           color: "#D97706",  bg: "#FEF9C3" },
+    ready_for_pickup:    { label: "Listo para recoger",   color: "#059669",  bg: "#D1FAE5" },
+    driver_assigned:     { label: "Asignado",             color: "#7C3AED",  bg: "#EDE9FE" },
+    delivery_attempted:  { label: "Intento entrega",      color: "#EA580C",  bg: "#FFEDD5" },
+    customer_unreachable:{ label: "No contesta",          color: "#DC2626",  bg: "#FEE2E2" },
+    picked_up:           { label: "Recogido",             color: "#2563EB",  bg: "#DBEAFE" },
+    on_the_way:          { label: "En camino",            color: "#2563EB",  bg: "#DBEAFE" },
+    delivered:           { label: "Entregado",            color: "#16A34A",  bg: "#DCFCE7" },
+    cancelled_driver:    { label: "Cancelado",            color: "#DC2626",  bg: "#FEE2E2" },
+    CANCELLED:           { label: "Cancelado",            color: "#DC2626",  bg: "#FEE2E2" },
   }
 
-  if (!Array.isArray(products)) {
-    products = []
+  const delayedThreshold = {
+    pending_driver:      15,
+    preparing:           30,
+    ready_for_pickup:    15,
+    driver_assigned:     20,
+    picked_up:           45,
+    on_the_way:          45,
   }
+
+  const cardsHtml = filteredOrders.length === 0 ? `
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>Sin pedidos en esta categoría</p>
+    </div>
+  ` : filteredOrders.map(order => {
+    const s = STATUS[order.status] || { label: order.status, color: "#6B7280", bg: "#F3F4F6" }
+    const mins = ageMinutes(order)
+    const threshold = delayedThreshold[order.status]
+    const isDelayed = threshold && mins > threshold
+
+    const isHistory = ordersSubTab === 'historial'
+
+    return `
+      <div class="order-card-item" style="background:#fff;border-radius:14px;padding:8px;margin-bottom:4px;box-shadow:0 1px 4px rgba(0,0,0,0.07);border-left:3px solid ${isDelayed ? "#EF4444" : s.color}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px">
+          <div style="font-size:15px;font-weight:800;color:#1A1A1A;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+            ${order.customer}${order.customerPhone ? ` <span style="font-size:12px;font-weight:400;color:#0EA5E9">📞${order.customerPhone}</span>` : ""}
+          </div>
+          <div style="font-size:16px;font-weight:800;color:#1A1A1A;flex-shrink:0;margin-left:8px">$${order.total}</div>
+        </div>
+
+        ${order.deliveryInstructions ? `<div style="font-size:11px;color:#D97706;margin-bottom:2px;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📝 ${order.deliveryInstructions}</div>` : ""}
+
+        <div style="font-size:12px;color:#888;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3">
+          📍 ${order.address}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+          <span style="font-size:11px;color:#7C3AED;font-weight:600">${order.driverName ? `🛵 ${order.driverName}` : '—'}</span>
+          <span class="order-timer ${getSlaClass(mins)}" data-ts="${order.createdAt}" data-status="${order.status}" style="font-size:11px">${getSlaLabel(mins, order.status)}</span>
+        </div>
+
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
+          <span style="display:inline-block;background:${s.bg};color:${s.color};font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px">${s.label}</span>
+          ${order.paymentMethod ? `<span style="font-size:10px;font-weight:600;color:${order.paymentMethod === "cash" ? "#D97706" : "#2563EB"}">${order.paymentMethod === "cash" ? "💵 Efectivo" : "💳 Tarjeta"}</span>` : ""}
+          ${order.pickupCode ? `<span style="display:inline-block;background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;color:#D97706;letter-spacing:1px">Código: ${order.pickupCode}</span>` : ""}
+        </div>
+
+        ${isHistory ? `
+          <div style="display:flex;gap:6px">
+            <button class="order-action-btn button button-sm button-secondary" data-order-id="${order.id}" data-action="view_detail" style="flex:1">Ver detalle</button>
+            <button class="order-delete-btn button button-sm button-danger" data-order-id="${order.id}" style="flex:1">🗑️ Borrar</button>
+          </div>
+        ` : `
+          <div style="display:flex;gap:6px">
+            ${order.status === "preparing" ? `
+              <button class="order-action-btn button button-success button-sm" data-order-id="${order.id}" data-action="ready_for_pickup" style="flex:1">✅ Listo para recoger</button>
+            ` : ""}
+            ${order.status === "ready_for_pickup" ? `
+              <button class="order-action-btn button button-sm" style="background:#7C3AED;flex:1" data-order-id="${order.id}" data-action="driver_assigned">🛵 Asignar repartidor</button>
+            ` : ""}
+          </div>
+        `}
+      </div>
+    `
+  }).join('')
 
   return `
-
-    <div class="panel" style="padding:24px">
-
-      <h2 style="color:#60A5FA">
-        🚚 Pedidos
-      </h2>
-
-      <div class="card" style="
-        background:#111827;
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:24px;
-      ">
-
-        <h3 style="color:white;margin-bottom:16px">
-          ✍️ Nuevo Pedido
-        </h3>
-
-        <form id="orderForm">
-
-          <input
-            class="input"
-            type="text"
-            id="customer"
-            placeholder="Nombre del cliente"
-            required
-            style="margin-bottom:12px"
-          >
-
-          <input
-            class="input"
-            type="tel"
-            id="customerPhone"
-            placeholder="📞 Teléfono del cliente"
-            style="margin-bottom:12px"
-          >
-
-          <textarea
-            id="deliveryInstructions"
-            placeholder="📝 Instrucciones de entrega"
-            style="
-              width:100%;
-              padding:12px;
-              border-radius:8px;
-              border:none;
-              background:#1F2937;
-              color:white;
-              font-size:14px;
-              resize:vertical;
-              min-height:60px;
-              margin-bottom:12px;
-            "
-          ></textarea>
-
-          <input
-            class="input"
-            type="text"
-            id="address"
-            placeholder="Dirección"
-            required
-            style="margin-bottom:12px"
-          >
-
-          <div style="margin-bottom:12px">
-            <label style="color:#9CA3AF;font-size:13px;display:block;margin-bottom:6px">
-              🗺️ Selecciona ubicación en el mapa
-            </label>
-            <div
-              id="mapPicker"
-              style="
-                height:250px;
-                border-radius:12px;
-                border:2px solid #374151;
-                margin-bottom:8px;
-              "
-            ></div>
-            <div
-              id="locationInfo"
-              style="color:#9CA3AF;font-size:12px;display:none"
-            ></div>
-            <input
-              type="hidden"
-              id="deliveryLatitude"
-            >
-            <input
-              type="hidden"
-              id="deliveryLongitude"
-            >
-          </div>
-
-          <div style="margin-bottom:12px">
-            <label style="color:#9CA3AF;font-size:13px;display:block;margin-bottom:8px">
-              📦 Productos
-            </label>
-            ${products.map(p => `
-              <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                padding:8px 0;
-                border-bottom:1px solid #1F2937;
-              ">
-                <span style="color:white;font-size:14px">
-                  ${p.name} — <strong>$${p.price}</strong>
-                  ${p.weightKg ? `<span style="color:#9CA3AF;font-size:12px"> (${p.weightKg} KG)</span>` : ''}
-                </span>
-                <input
-                  type="number"
-                  id="qty-${p.id}"
-                  min="0"
-                  max="${p.stock}"
-                  value="0"
-                  style="
-                    width:70px;
-                    padding:8px;
-                    border-radius:8px;
-                    border:none;
-                    background:#1F2937;
-                    color:white;
-                    text-align:center;
-                    font-size:14px;
-                  "
-                >
-              </div>
-            `).join('')}
-          </div>
-
-          <button
-            type="submit"
-            style="
-              width:100%;
-              padding:14px;
-              background:#2563EB;
-              color:white;
-              border:none;
-              border-radius:12px;
-              font-size:16px;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >
-            ➕ Crear Pedido
-          </button>
-
-        </form>
-
-      </div>
-
-      <h3 style="color:white;margin-bottom:12px">
-        📋 Todos los Pedidos
-      </h3>
-
-      ${orders.length === 0 ? `
-        <div style="color:#9CA3AF;text-align:center;padding:24px">
-          Sin pedidos aún
-        </div>
-      ` : (() => {
-
-        const ageMinutes = (o) =>
-          Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)
-
-        const groups = {
-          pending_driver: { label: '⏳ Pendientes', orders: [], color: '#6B7280' },
-          preparing: { label: '👨‍🍳 Preparando', orders: [], color: '#FBBF24' },
-          ready_for_pickup: { label: '📦 Listo para recoger', orders: [], color: '#34D399' },
-          driver_assigned: { label: '🏍️ Asignados', orders: [], color: '#A855F7' },
-          delivery_attempted: { label: '📍 Intento', orders: [], color: '#F59E0B' },
-          customer_unreachable: { label: '🙅 No responde', orders: [], color: '#EF4444' },
-          picked_up: { label: '📦 Recogidos', orders: [], color: '#3B82F6' },
-          delivered: { label: '✅ Entregados', orders: [], color: '#10B981' },
-          cancelled_driver: { label: '🚫 Cancelados', orders: [], color: '#EF4444' },
-          CANCELLED: { label: '❌ Cancelados', orders: [], color: '#EF4444' },
-        }
-
-        orders.forEach(o => {
-          const g = groups[o.status] || { label: o.status, orders: [], color: '#6B7280' }
-          if (!g.orders) g.orders = []
-          g.orders.push(o)
-        })
-
-        const statusOrder = ['pending_driver', 'preparing', 'ready_for_pickup', 'driver_assigned', 'delivery_attempted', 'customer_unreachable', 'picked_up', 'delivered', 'cancelled_driver', 'CANCELLED']
-
-        return statusOrder.map(key => {
-          const group = groups[key]
-          if (!group || !group.orders?.length) return ''
-
-          const delayed =
-            key === 'pending_driver' ? { threshold: 15, color: '#F59E0B' }
-            : key === 'preparing' ? { threshold: 30, color: '#F59E0B' }
-            : key === 'ready_for_pickup' ? { threshold: 15, color: '#F59E0B' }
-            : key === 'driver_assigned' ? { threshold: 20, color: '#EF4444' }
-            : key === 'delivery_attempted' ? { threshold: 20, color: '#DC2626' }
-            : key === 'picked_up' ? { threshold: 45, color: '#DC2626' }
-            : null
-
-          return `
-            <h4 style="color:${group.color};margin:16px 0 8px 0;font-size:15px">
-              ${group.label} (${group.orders.length})
-            </h4>
-            ${group.orders.slice(0, 20).map(order => {
-              const mins = ageMinutes(order)
-              const isDelayed = delayed && mins > delayed.threshold
-
-              return `
-                <div style="
-                  background:#1F2937;
-                  border-radius:12px;
-                  padding:16px;
-                  margin-bottom:8px;
-                  border-left:6px solid ${isDelayed ? delayed.color : group.color};
-                  ${isDelayed ? `border:2px solid ${delayed.color};` : ''}
-                ">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start">
-                    <div style="flex:1">
-                      <div style="font-weight:bold;color:white">
-                        👤 ${order.customer}
-                      </div>
-                      ${order.customerPhone ? `
-                        <div style="color:#93C5FD;font-size:13px;margin-top:2px">
-                          📞 ${order.customerPhone}
-                        </div>
-                      ` : ''}
-                      ${order.deliveryInstructions ? `
-                        <div style="color:#FDE68A;font-size:12px;margin-top:2px;font-style:italic">
-                          📝 ${order.deliveryInstructions}
-                        </div>
-                      ` : ''}
-                      <div style="color:#9CA3AF;font-size:13px;margin-top:2px">
-                        📍 ${order.address}
-                      </div>
-                      ${order.hasCoordinates ? `
-                        <div style="color:#6B7280;font-size:11px;margin-top:2px">
-                          🗺️ ${order.deliveryLatitude?.toFixed(4)}, ${order.deliveryLongitude?.toFixed(4)}
-                        </div>
-                      ` : ''}
-                      ${order.driverName ? `
-                        <div style="color:#C084FC;font-size:12px;margin-top:2px">
-                          🛵 ${order.driverName}
-                        </div>
-                      ` : ''}
-
-                      ${order.pickupCode ? `
-                        <div style="
-                          margin-top:8px;
-                          padding:10px;
-                          background:#111827;
-                          border:2px solid #FBBF24;
-                          border-radius:10px;
-                          text-align:center;
-                        ">
-                          <div style="
-                            color:#9CA3AF;
-                            font-size:11px;
-                            margin-bottom:4px;
-                          ">
-                            Código para repartidor
-                          </div>
-
-                          <div style="
-                            color:#FBBF24;
-                            font-size:28px;
-                            font-weight:bold;
-                            letter-spacing:4px;
-                          ">
-                            ${order.pickupCode}
-                          </div>
-                        </div>
-                      ` : ''}
-
-                      
-                      ${isDelayed ? `
-                        <div style="color:${delayed.color};font-size:12px;font-weight:bold;margin-top:4px">
-                          ⚠️ ${mins} min — retrasado
-                        </div>
-                      ` : ''}
-                      ${order.status === 'preparing' ? `
-                        <button
-                          class="order-action-btn"
-                          data-order-id="${order.id}"
-                          data-action="ready_for_pickup"
-                          style="
-                            margin-top:8px;
-                            padding:8px 16px;
-                            background:#34D399;
-                            color:black;
-                            border:none;
-                            border-radius:8px;
-                            font-size:13px;
-                            font-weight:bold;
-                            cursor:pointer;
-                          "
-                        >
-                          ✅ Marcar listo para recoger
-                        </button>
-                      ` : ''}
-                      ${order.status === 'ready_for_pickup' ? `
-                        <button
-                          class="order-action-btn"
-                          data-order-id="${order.id}"
-                          data-action="driver_assigned"
-                          style="
-                            margin-top:8px;
-                            padding:8px 16px;
-                            background:#A855F7;
-                            color:white;
-                            border:none;
-                            border-radius:8px;
-                            font-size:13px;
-                            font-weight:bold;
-                            cursor:pointer;
-                          "
-                        >
-                          🛵 Asignar repartidor manualmente
-                        </button>
-                      ` : ''}
-                    </div>
-                    <div style="text-align:right;flex-shrink:0">
-                      <div style="font-weight:bold;color:white">
-                        💰 $${order.total}
-                      </div>
-                      ${order.paymentMethod ? `
-                        <div style="font-size:11px;margin-top:4px;color:${order.paymentMethod === 'cash' ? '#F59E0B' : '#3B82F6'}">
-                          ${order.paymentMethod === 'cash' ? '💵 Efectivo' : '💳 Tarjeta'}
-                        </div>
-                      ` : ''}
-                      <div style="font-size:11px;color:#6B7280;margin-top:4px">
-                        🕐 ${new Date(order.createdAt).toLocaleTimeString()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `
-            }).join('')}
-          `
-        }).join('')
-      })()}
-
+    <div class="panel">
+      ${kpis}
+      ${alertStripHtml}
+      ${ordersTabsHtml}
+      ${formHtml}
+      ${cardsHtml}
     </div>
-
   `
 }
 
 /* #########################################################
     18. RENDER PRODUCTS VIEW
 ######################################################### */
-
 async function renderProductsView() {
 
   let products = []
-
   try {
     products = await loadProducts() || []
-  }
+  } catch (err) { console.error(err) }
+  if (!Array.isArray(products)) products = []
 
-  catch (err) {
-    console.error(err)
-  }
-
-  if (!Array.isArray(products)) {
-    products = []
-  }
+  const productFormHtml = productFormOpen ? `
+    <div class="form-card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="font-size:16px;font-weight:800;color:#1A1A1A">Nuevo producto</div>
+        <button id="closeProductFormBtn" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888;padding:4px">✕</button>
+      </div>
+      <form id="productForm">
+        <input class="input" type="text" id="prodName" placeholder="Nombre" required>
+        <input class="input" type="text" id="prodDesc" placeholder="Descripción">
+        <input class="input" type="text" id="prodCategory" placeholder="Categoría">
+        <input class="input" type="url" id="prodImage" placeholder="URL imagen">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
+          <input class="input" type="number" id="prodPrice" placeholder="Precio" required style="margin:0">
+          <input class="input" type="number" id="prodStock" placeholder="Stock" style="margin:0">
+          <input class="input" type="number" id="prodWeight" placeholder="Peso KG" step="0.1" style="margin:0">
+        </div>
+        <button type="submit" class="button" style="width:100%;padding:13px;font-size:15px;border-radius:14px;background:#F59E0B">
+          + Crear Producto
+        </button>
+      </form>
+    </div>
+  ` : ''
 
   return `
+    <div class="panel">
 
-    <div class="panel" style="padding:24px">
+      ${productFormHtml}
 
-      <h2 style="color:#F59E0B">
-        📦 Productos
-      </h2>
-
-      <div class="card" style="
-        background:#111827;
-        border-radius:16px;
-        padding:20px;
-        margin-bottom:24px;
-      ">
-
-        <h3 style="color:white;margin-bottom:16px">
-          ✍️ Nuevo Producto
-        </h3>
-
-        <form id="productForm">
-
-          <input
-            class="input"
-            type="text"
-            id="newProductName"
-            placeholder="Nombre"
-            required
-            style="margin-bottom:12px"
-          >
-
-          <input
-            class="input"
-            type="text"
-            id="newProductDescription"
-            placeholder="Descripción"
-            style="margin-bottom:12px"
-          >
-
-          <input
-            class="input"
-            type="text"
-            id="newProductCategory"
-            placeholder="Categoría"
-            style="margin-bottom:12px"
-          >
-
-          <input
-            class="input"
-            type="url"
-            id="newProductImage"
-            placeholder="URL imagen"
-            style="margin-bottom:12px"
-          >
-
-          <div style="display:flex;gap:12px;margin-bottom:12px">
-            <input
-              class="input"
-              type="number"
-              id="newProductPrice"
-              placeholder="Precio"
-              step="0.01"
-              required
-              style="flex:1"
-            >
-            <input
-              class="input"
-              type="number"
-              id="newProductStock"
-              placeholder="Stock"
-              required
-              style="flex:1"
-            >
-            <input
-              class="input"
-              type="number"
-              id="newProductWeight"
-              placeholder="Peso KG"
-              step="0.1"
-              style="flex:1"
-            >
-          </div>
-
-          <button
-            type="submit"
-            style="
-              width:100%;
-              padding:14px;
-              background:#F59E0B;
-              color:white;
-              border:none;
-              border-radius:12px;
-              font-size:16px;
-              font-weight:bold;
-              cursor:pointer;
-            "
-          >
-            ➕ Crear Producto
-          </button>
-
-        </form>
-
+      <div style="font-size:18px;font-weight:800;color:#1A1A1A;margin:0 0 10px;letter-spacing:-0.3px">
+        Productos
       </div>
 
-      <h3 style="color:white;margin-bottom:12px">
-        📦 Todos los Productos
-      </h3>
-
       ${products.length === 0 ? `
-        <div style="color:#9CA3AF;text-align:center;padding:24px">
-          Sin productos aún
+        <div class="empty-state">
+          <div class="empty-icon">📦</div>
+          <p>Sin productos aún</p>
         </div>
       ` : products.map(p => `
-        <div style="
-          background:#1F2937;
-          border-radius:12px;
-          padding:16px;
-          margin-bottom:10px;
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-        ">
-          <div>
-            <div style="font-weight:bold;color:white">
-              ${p.active ? '✅' : '⏸️'} ${p.name}
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <span style="font-size:16px;font-weight:800;color:#1A1A1A">${p.name}</span>
+              <span style="
+                background:${p.isActive !== false ? '#DCFCE7' : '#FEE2E2'};
+                color:${p.isActive !== false ? '#16A34A' : '#DC2626'};
+                font-size:11px;font-weight:700;
+                padding:2px 8px;border-radius:20px;
+              ">${p.isActive !== false ? 'Activo' : 'Inactivo'}</span>
             </div>
-            <div style="color:#9CA3AF;font-size:13px;margin-top:4px">
-              💰 $${p.price} · 📦 ${p.stock} en stock
-              ${p.weightKg ? `· ⚖️ ${p.weightKg} KG` : ''}
+            <div style="font-size:14px;font-weight:700;color:#FF3008">$${p.price}</div>
+            <div style="font-size:12px;color:#888;margin-top:2px">
+              ${p.stock != null ? `📦 ${p.stock} en stock` : ''}
+              ${p.weightKg ? ` · ⚖️ ${p.weightKg}kg` : ''}
             </div>
           </div>
-          <div style="display:flex;gap:8px">
+          <div style="display:flex;gap:8px;flex-shrink:0">
             <button
               onclick="window.toggleProduct('${p.id}')"
-              style="
-                padding:8px 14px;
-                border:none;
-                border-radius:8px;
-                background:#374151;
-                color:white;
-                cursor:pointer;
-                font-size:13px;
-              "
-            >
-              ${p.active ? '⏸️' : '▶️'}
-            </button>
+              class="button button-sm button-secondary"
+            >${p.isActive !== false ? '⏸' : '▶️'}</button>
             <button
               onclick="window.editProduct('${p.id}')"
-              style="
-                padding:8px 14px;
-                border:none;
-                border-radius:8px;
-                background:#2563EB;
-                color:white;
-                cursor:pointer;
-                font-size:13px;
-              "
-            >
-              ✏️
-            </button>
+              class="button button-sm"
+              style="background:#3B82F6"
+            >✏️</button>
             <button
-              onclick="window.removeProduct('${p.id}')"
-              style="
-                padding:8px 14px;
-                border:none;
-                border-radius:8px;
-                background:#EF4444;
-                color:white;
-                cursor:pointer;
-                font-size:13px;
-              "
-            >
-              🗑️
-            </button>
+              onclick="window.deleteProduct('${p.id}')"
+              class="button button-sm button-danger"
+            >🗑️</button>
           </div>
         </div>
       `).join('')}
 
     </div>
-
   `
 }
 
@@ -2432,32 +1782,17 @@ async function render() {
 
           try {
 
-            const res =
-              await fetch(
-                'http://192.168.1.86:3000/auth/login',
+            const data =
+              await authFetch(
+                '/auth/login',
                 {
                   method: 'POST',
-                  headers: {
-                    'Content-Type':
-                      'application/json',
-                  },
-                  body:
-                    JSON.stringify({
-                      email,
-                      password,
-                    }),
+                  body: JSON.stringify({
+                    email,
+                    password,
+                  }),
                 }
               )
-
-            if (!res.ok) {
-
-              throw new Error(
-                'Credenciales inválidas'
-              )
-            }
-
-            const data =
-              await res.json()
 
             setToken(data.token)
 
@@ -2565,7 +1900,7 @@ async function render() {
 
     setTimeout(
       () => window.location.reload(),
-      2000
+      10000
     )
 
     isLoggedIn = false
@@ -2596,14 +1931,59 @@ async function render() {
       </h1>
 
       ${lastSyncText ? `
-        <div style="text-align:center;color:#6B7280;font-size:11px;margin-top:-8px;margin-bottom:8px">
-          Última actualización: ${lastSyncText}
+        <div style="text-align:right;color:#22C55E;font-size:9px;font-weight:600;letter-spacing:0.3px;margin-top:-3px;margin-bottom:2px;line-height:1">
+          ● ${lastSyncText}
         </div>
       ` : ''}
 
       ${renderTabs()}
 
       ${content}
+
+      ${activeTab === 'orders' ? `
+        <button id="fabNewOrder" style="
+          position:fixed;
+          bottom:72px;
+          right:calc(50% - 240px + 16px);
+          width:48px;
+          height:48px;
+          border-radius:50%;
+          background:#FF3008;
+          color:#fff;
+          border:none;
+          font-size:22px;
+          font-weight:600;
+          cursor:pointer;
+          z-index:300;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          transition:transform 0.15s;
+          line-height:1;
+        ">+</button>
+      ` : ''}
+      ${activeTab === 'products' ? `
+        <button id="fabNewProduct" style="
+          position:fixed;
+          bottom:72px;
+          right:calc(50% - 240px + 16px);
+          width:48px;
+          height:48px;
+          border-radius:50%;
+          background:#FF3008;
+          color:#fff;
+          border:none;
+          font-size:22px;
+          font-weight:600;
+          cursor:pointer;
+          z-index:300;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          transition:transform 0.15s;
+          line-height:1;
+        ">+</button>
+      ` : ''}
 
     </div>
 
@@ -2689,6 +2069,59 @@ document
     ?.addEventListener('click', () => {
       driverSubTab = 'history'
       render()
+    })
+
+  document.querySelectorAll('.orders-subtab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ordersSubTab = btn.dataset.subtab
+      orderFormOpen = false
+      render()
+    })
+  })
+
+  document.querySelectorAll('.stat-card-clickable').forEach(card => {
+    card.addEventListener('click', () => {
+      const kpi = card.dataset.kpi
+      ordersSubTab = kpi
+      orderFormOpen = false
+      render()
+    })
+  })
+
+  document
+    .querySelector('#generateInviteBtn')
+    ?.addEventListener('click', async () => {
+      const btn = document.querySelector('#generateInviteBtn')
+      const result = document.querySelector('#inviteResult')
+      if (!btn || !result) return
+
+      btn.disabled = true
+      btn.textContent = 'Generando…'
+
+      try {
+        const data = await authFetch('/store-invites', { method: 'POST' })
+        if (!data?.token) throw new Error('Sin token')
+
+        const link = `${import.meta.env.VITE_DRIVER_URL}/register?invite=${data.token}`
+        const expira = new Date(data.expiresAt).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
+
+        result.style.display = 'block'
+        result.innerHTML = `
+      <div style="background:#F0FDF4;border:1.5px solid #22C55E;border-radius:12px;padding:14px">
+        <div style="font-size:12px;font-weight:700;color:#16A34A;margin-bottom:6px">✅ Link generado — expira ${expira}</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input readonly value="${link}" style="flex:1;font-size:12px;padding:8px 10px;border:1px solid #D1FAE5;border-radius:8px;background:#fff;color:#1A1A1A;font-family:monospace">
+          <button onclick="navigator.clipboard.writeText('${link}').then(()=>{ this.textContent='✅'; setTimeout(()=>this.textContent='Copiar',1500) })" style="background:#16A34A;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:13px">Copiar</button>
+        </div>
+      </div>
+    `
+      } catch (err) {
+        result.style.display = 'block'
+        result.innerHTML = `<div style="background:#FEF2F2;border:1.5px solid #EF4444;border-radius:12px;padding:12px;color:#DC2626;font-size:13px;font-weight:600">❌ Error generando invite: ${err.message}</div>`
+      } finally {
+        btn.disabled = false
+        btn.textContent = '🔗 Generar link de invitación'
+      }
     })
 
   document
@@ -2792,6 +2225,38 @@ document
     })
   })
 
+  const fabBtn = document.querySelector('#fabNewOrder')
+  if (fabBtn) {
+    fabBtn.addEventListener('click', () => {
+      orderFormOpen = !orderFormOpen
+      render()
+    })
+  }
+
+  const closeFormBtn = document.querySelector('#closeFormBtn')
+  if (closeFormBtn) {
+    closeFormBtn.addEventListener('click', () => {
+      orderFormOpen = false
+      render()
+    })
+  }
+
+  const fabProductBtn = document.querySelector('#fabNewProduct')
+  if (fabProductBtn) {
+    fabProductBtn.addEventListener('click', () => {
+      productFormOpen = !productFormOpen
+      render()
+    })
+  }
+
+  const closeProductFormBtn = document.querySelector('#closeProductFormBtn')
+  if (closeProductFormBtn) {
+    closeProductFormBtn.addEventListener('click', () => {
+      productFormOpen = false
+      render()
+    })
+  }
+
   const orderForm =
     document.querySelector('#orderForm')
 
@@ -2889,6 +2354,105 @@ document
   }
 
   /* -------------------------------------------------------
+      Init delivery map when delivery tab is active
+      Patrón idéntico al de #storeMapPicker y #mapPicker
+  ------------------------------------------------------- */
+
+  const deliveryMapEl = document.querySelector('#deliveryMap')
+
+  if (deliveryMapEl && activeTab === 'delivery') {
+
+    // Destruir instancia anterior
+    if (window._deliveryMap) {
+      window._deliveryMap.remove()
+      window._deliveryMap = null
+    }
+
+    // Usar órdenes activas que ya cargó renderDeliveryView
+    ;(() => {
+      const active = window._deliveryOrders || []
+
+      const withCoords = active.filter(o =>
+        o.deliveryLatitude != null
+        && o.deliveryLongitude != null
+        && !isNaN(o.deliveryLatitude)
+        && !isNaN(o.deliveryLongitude)
+      )
+
+      const map = L.map(deliveryMapEl, {
+        zoomControl: true,
+        attributionControl: true,
+      }).setView([19.4326, -99.1332], 12)
+
+      L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }
+      ).addTo(map)
+
+      window._deliveryMap = map
+
+      if (withCoords.length === 0) return
+
+      const bounds = []
+      const now = Date.now()
+
+      withCoords.forEach(order => {
+        const lat = order.deliveryLatitude
+        const lng = order.deliveryLongitude
+        const ref = order.pickedUpAt || order.updatedAt || order.createdAt
+        const elapsed = ref ? Math.floor((now - new Date(ref).getTime()) / 60000) : 0
+        const delayed = elapsed > 30
+        const color = delayed ? '#EF4444' : '#2563EB'
+        const shadow = delayed ? '#7F1D1D' : '#1E3A5F'
+
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
+          <ellipse cx="15" cy="37" rx="5" ry="2.5" fill="${shadow}" opacity="0.25"/>
+          <path d="M15 2C8.4 2 3 7.4 3 14c0 9 12 24 12 24s12-15 12-24C27 7.4 21.6 2 15 2z"
+                fill="${color}" stroke="rgba(0,0,0,0.15)" stroke-width="0.5"/>
+          <circle cx="15" cy="14" r="6.5" fill="white" opacity="0.9"/>
+          <text x="15" y="18" text-anchor="middle" font-size="9">🛵</text>
+        </svg>`
+
+        const icon = L.divIcon({
+          className: '',
+          html: svgIcon,
+          iconSize: [30, 40],
+          iconAnchor: [15, 40],
+          popupAnchor: [0, -42],
+        })
+
+        const fmtElapsed = elapsed < 60
+          ? `${elapsed} min`
+          : `${Math.floor(elapsed/60)}h ${elapsed%60}min`
+
+        const popupHtml = `
+          <div style="font-family:'DM Sans',sans-serif;min-width:160px;${delayed ? 'border-left:3px solid #EF4444;padding-left:8px' : ''}">
+            <div style="font-weight:800;font-size:14px;color:#1A1A1A;margin-bottom:4px">${order.customer}</div>
+            <div style="font-size:12px;color:#444;line-height:1.7">
+              📍 ${order.address || '—'}<br>
+              🛵 ${order.driverName || 'Sin repartidor'}<br>
+              <span style="color:${delayed ? '#DC2626' : '#6B7280'};font-weight:${delayed ? '700' : '400'}">
+                ⏱ ${fmtElapsed}${delayed ? ' — <strong>RETRASADO</strong>' : ''}
+              </span>
+            </div>
+          </div>`
+
+        L.marker([lat, lng], { icon })
+          .addTo(map)
+          .bindPopup(popupHtml, { maxWidth: 220 })
+
+        bounds.push([lat, lng])
+      })
+
+      if (bounds.length === 1) {
+        map.setView(bounds[0], 15)
+      } else if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [30, 30] })
+      }
+    })()
+  }
+
+  /* -------------------------------------------------------
       Config form handler
   ------------------------------------------------------- */
 
@@ -2937,11 +2501,34 @@ document
     btn.addEventListener('click', async () => {
       const orderId = btn.dataset.orderId
       const action = btn.dataset.action
+      if (action === 'view_detail') {
+        try {
+          const data = await authFetch(`/orders/${orderId}`)
+          alert(`Pedido #${orderId}\nCliente: ${data.customer}\nDirección: ${data.address}\nTotal: $${data.total}\nEstado: ${data.status}\n${data.driverName ? 'Repartidor: ' + data.driverName : ''}`)
+        } catch (err) {
+          alert('Error al obtener detalle: ' + err.message)
+        }
+        return
+      }
       try {
         await authFetch(`/orders/${orderId}/status`, {
           method: 'PATCH',
           body: JSON.stringify({ status: action }),
         })
+        render()
+      } catch (err) {
+        alert('Error: ' + err.message)
+      }
+    })
+  })
+
+  document.querySelectorAll('.order-delete-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const orderId = btn.dataset.orderId
+      const confirmed = confirm('Eliminar pedido permanentemente?')
+      if (!confirmed) return
+      try {
+        await deleteOrder(orderId)
         render()
       } catch (err) {
         alert('Error: ' + err.message)
@@ -3016,6 +2603,8 @@ document
 
     window._orderMap = map
   }
+
+  scrollActiveTabIntoView()
 }
 
 /* #########################################################
@@ -3281,6 +2870,29 @@ async function init() {
 
   render()
 
+  /* ── FAB scroll auto-hide ── */
+  let fabScrollTicking = false
+  window.addEventListener('scroll', () => {
+    if (!fabScrollTicking) {
+      window.requestAnimationFrame(() => {
+        ['#fabNewOrder', '#fabNewProduct'].forEach(id => {
+          const fab = document.querySelector(id)
+          if (fab) {
+            const currentScrollY = window.scrollY
+            if (currentScrollY > lastScrollY + 10) {
+              fab.classList.add('fab-hidden')
+            } else if (currentScrollY < lastScrollY - 10) {
+              fab.classList.remove('fab-hidden')
+            }
+            lastScrollY = currentScrollY
+          }
+        })
+        fabScrollTicking = false
+      })
+      fabScrollTicking = true
+    }
+  }, { passive: true })
+
   setInterval(async () => {
 
     if (isTyping) {
@@ -3306,6 +2918,8 @@ async function init() {
     await checkNewOrders()
 
   }, 30000)
+
+  setInterval(() => updateTimers(), 60000)
 }
 
 init()

@@ -30,7 +30,7 @@ export class AuthController {
      REGISTER
   ######################################################### */
 
-  @SkipThrottle()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
@@ -43,7 +43,7 @@ export class AuthController {
      REGISTER DRIVER
   ######################################################### */
 
-  @SkipThrottle()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('register-driver')
   async registerDriver(
     @Body() dto: RegisterDriverDto,

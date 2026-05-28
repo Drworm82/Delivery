@@ -1,5 +1,8 @@
-export const API_URL =
-  'http://192.168.1.86:3000'
+import { loadRuntimeConfig, getApiUrl } from '../../../shared/runtime-config.js'
+
+await loadRuntimeConfig()
+
+export const API_URL = getApiUrl()
 
 export async function api(path, options = {}) {
 

@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpException,
   Param,
   Post,
   Query,
   Req,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common'
 
@@ -55,7 +57,12 @@ export class AppController {
   @Post('heartbeat')
   async heartbeat(
     @Body() body: any,
+    @Headers('x-heartbeat-secret') secret?: string,
   ) {
+
+    if (process.env.HEARTBEAT_SECRET && secret !== process.env.HEARTBEAT_SECRET) {
+      throw new UnauthorizedException('Invalid heartbeat secret')
+    }
 
     console.log(
       'HEARTBEAT:',
@@ -462,38 +469,24 @@ pm2 restart backend
   @Roles(UserRole.SUPER_ADMIN)
   @Post('support-notes')
   async createSupportNote(
-    @Body() body: { orderId?: string; storeId?: string; note: string },
+    @Body() body: { orderId?: string; storeId?: string; note: string; category?: string },
     @Req() req: any,
   ) {
-
     if (!body.note?.trim()) {
-
-      return {
-        ok: false,
-        error: 'Note is required',
-      }
+      return { ok: false, error: 'Note is required' }
     }
-
-    const note =
-      await this.prisma.supportNote.create({
-
-        data: {
-
-          orderId:
-            body.orderId ?? null,
-
-          storeId:
-            body.storeId ?? null,
-
-          authorUserId:
-            req.user?.id ?? null,
-
-          note: body.note.trim(),
-        },
-      })
-
+    const note = await this.prisma.supportNote.create({
+      data: {
+        orderId: body.orderId ?? null,
+        storeId: body.storeId ?? req.user?.storeId ?? null,
+        authorUserId: req.user?.id ?? null,
+        note: body.note.trim(),
+        category: body.category ?? 'general',
+      },
+    })
     return note
   }
+
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPER_ADMIN)

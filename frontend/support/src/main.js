@@ -10,9 +10,8 @@ import {
   setCurrentUser,
   clearToken,
   authFetch,
+  API_URL,
 } from './auth'
-
-const API_URL = 'http://192.168.1.86:3000'
 
 const app = document.querySelector('#app')
 
@@ -356,7 +355,7 @@ async function getBuildInfo() {
   try {
 
     const res = await fetch(
-      'http://192.168.1.86:3000/version',
+      `${API_URL}/version`,
     )
 
     if (res.ok) {

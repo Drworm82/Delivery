@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt'
 
 import { PrismaService } from '../prisma/prisma.service'
 import { AuditService } from '../audit/audit.service'
+import { StoreInvitesService } from '../store-invites/store-invites.service'
 
 import { RegisterDto } from './dto/register.dto'
 import { RegisterDriverDto } from './dto/register-driver.dto'
@@ -27,6 +28,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private audit: AuditService,
+    private storeInvitesService: StoreInvitesService,
   ) {}
 
   /* #########################################################
@@ -161,6 +163,11 @@ export class AuthService {
 
   async registerDriver(dto: RegisterDriverDto) {
 
+    let invite: any
+    if (dto.inviteToken) {
+      invite = await this.storeInvitesService.validateToken(dto.inviteToken)
+    }
+
     const existing =
       await this.prisma.user.findUnique({
 
@@ -207,6 +214,17 @@ export class AuthService {
             ),
         },
       })
+
+    if (dto.inviteToken) {
+      await this.storeInvitesService.markUsed(dto.inviteToken)
+      if (invite.referrerStoreId) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { storeId: invite.referrerStoreId },
+        })
+        user.storeId = invite.referrerStoreId
+      }
+    }
 
     const token =
       this.signToken(user)

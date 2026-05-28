@@ -1,4 +1,9 @@
-const API_URL = 'http://192.168.1.86:3000'
+import { loadRuntimeConfig, getApiUrl } from '../../shared/runtime-config.js'
+
+await loadRuntimeConfig()
+
+export const API_URL = getApiUrl()
+
 const TOKEN_KEY = 'tiendita_driver_token'
 const USER_KEY  = 'tiendita_driver_user'
 
@@ -39,24 +44,35 @@ export async function authFetch(path, options = {}) {
 
   const token = getToken()
   const headers = { 'Content-Type': 'application/json', ...options.headers }
+
   if (token) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 15000)
-  const opts = { ...options, headers, signal: controller.signal }
+
+  const opts = {
+    ...options,
+    headers,
+    signal: controller.signal
+  }
 
   let res
+
   try {
     res = await fetch(`${API_URL}${path}`, opts)
   } catch (err) {
+
     clearTimeout(timeout)
+
     if (err.name === 'AbortError') {
       throw new Error('La solicitud tardó demasiado, intenta de nuevo')
     }
+
     throw new Error('Error de conexión: ' + err.message)
   }
+
   clearTimeout(timeout)
 
   if (res.status === 401) {
@@ -66,9 +82,13 @@ export async function authFetch(path, options = {}) {
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: res.statusText }))
+    const err = await res.json().catch(() => ({
+      message: res.statusText
+    }))
+
     throw new Error(err.message || 'Error en la solicitud')
   }
 
   return res.json()
 }
+// cache bust jue 28 may 2026 00:29:05 UTC

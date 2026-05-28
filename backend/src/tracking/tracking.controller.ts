@@ -128,7 +128,7 @@ function renderCard(d){const si=stepIndex(d.status);return\`
 \${d.createdAt?'<div class="info-row"><span class="info-label">Pedido</span><span class="info-value" style="font-size:13px">'+new Date(d.createdAt).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span></div>':''}
 </div>
 \${d.status==='delivered'?'<div class="card"><div class="delivery-proof"><div class="check">✅</div><div class="text">Entregado</div>'+(d.deliveredTo?'<div style="color:#6ee7b7;font-size:13px;margin-top:2px">Recibió: '+d.deliveredTo+'</div>':'')+'<div class="sub">'+(d.deliveredAt?new Date(d.deliveredAt).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</div></div></div>':''}
-\${d.status==='cancelled_driver'||d.status==='CANCELLED'?'<div class="card" style="border-color:#7f1d1d"><div style="text-align:center;color:#fca5a5;font-size:15px">🚫 Este pedido fue cancelado</div></div>':''}
+\${d.deliveryCode&&(d.status==='picked_up'||d.status==='delivery_attempted'||d.status==='customer_unreachable')?'<div class=\"card\" style=\"border-color:#fbbf24;text-align:center;padding:20px\"><div style=\"font-size:13px;color:#9ca3af;margin-bottom:10px\">🔐 Código de entrega</div><div style=\"font-size:44px;font-weight:900;letter-spacing:10px;color:#fbbf24\">'+d.deliveryCode+'</div><div style=\"font-size:12px;color:#6b7280;margin-top:10px\">Díselo al repartidor cuando llegue</div></div>':''}\n\${d.status==='cancelled_driver'||d.status==='CANCELLED'?'<div class="card" style="border-color:#7f1d1d"><div style="text-align:center;color:#fca5a5;font-size:15px">🚫 Este pedido fue cancelado</div></div>':''}
 <button class="btn-share" id="shareBtn">🔗 Compartir enlace</button>
 \`}
 

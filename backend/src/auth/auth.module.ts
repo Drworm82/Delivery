@@ -10,10 +10,13 @@ import { AuthService } from './auth.service'
 
 import { JwtStrategy } from './strategy/jwt.strategy'
 import { AuditModule } from '../audit/audit.module'
+import { StoreInvitesModule } from '../store-invites/store-invites.module'
 
 @Module({
 
   imports: [
+
+    StoreInvitesModule,
 
     AuditModule,
 

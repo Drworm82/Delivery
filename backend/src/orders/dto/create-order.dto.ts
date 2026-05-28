@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsInt,
+  Min,
   IsNumber,
   IsOptional,
   IsString,
@@ -14,6 +15,7 @@ class OrderItemDto {
   productId: string;
 
   @IsInt()
+  @Min(1)
   quantity: number;
 }
 
