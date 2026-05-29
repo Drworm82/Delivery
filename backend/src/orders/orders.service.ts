@@ -783,6 +783,7 @@ async findByTrackingToken(token: string) {
     id: string,
     data: any,
     storeId?: string,
+    actor?: RequestUser,
   ) {
 
     const where: any = { id }
@@ -1139,6 +1140,130 @@ async findByTrackingToken(token: string) {
 
           include: {
 
+            product: true,
+          },
+        },
+      },
+    })
+  }
+
+  /* #########################################################
+     STORE CANCEL
+   ######################################################### */
+
+  async storeCancel(
+    id: string,
+    data: { reason: string; notes?: string },
+    storeId?: string,
+    actor?: RequestUser,
+  ) {
+
+    const where: any = { id }
+
+    if (storeId) {
+      where.storeId = storeId
+    }
+
+    const order =
+      await this.prisma.order.findFirst({ where })
+
+    if (!order) {
+      throw new NotFoundException('Orden no encontrada')
+    }
+
+    /* -------------------------------------------------------
+       Validate cancellable status
+    ------------------------------------------------------- */
+
+    const cancellable = [
+      'pending_driver',
+      'preparing',
+      'ready_for_pickup',
+      'driver_assigned',
+    ]
+
+    if (!cancellable.includes(order.status)) {
+      throw new BadRequestException(
+        `No se puede cancelar pedido en estado ${order.status}`,
+      )
+    }
+
+    /* -------------------------------------------------------
+       Prevent double stock restoration
+    ------------------------------------------------------- */
+
+    const alreadyCancelled =
+      order.cancelledAt != null
+      || order.status === 'CANCELLED'
+
+    /* -------------------------------------------------------
+       Clean up interests / boosts
+    ------------------------------------------------------- */
+
+    await this.prisma.orderInterest.deleteMany({
+      where: { orderId: id },
+    })
+
+    /* -------------------------------------------------------
+       Restore stock (only if not already restored)
+    ------------------------------------------------------- */
+
+    if (!alreadyCancelled) {
+
+      const orderItems =
+        await this.prisma.orderItem.findMany({
+          where: { orderId: id },
+          select: { productId: true, quantity: true },
+        })
+
+      for (const item of orderItems) {
+        await this.prisma.product.updateMany({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        })
+      }
+    }
+
+    /* -------------------------------------------------------
+       Update order
+    ------------------------------------------------------- */
+
+    await this.prisma.order.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: order.cancelledAt ?? new Date(),
+        driverId: null,
+        driverName: null,
+        driverVehicle: null,
+        driverCancelReason: data.reason,
+        driverCancelNotes: data.notes ?? null,
+      },
+    })
+
+    /* -------------------------------------------------------
+       Audit log
+    ------------------------------------------------------- */
+
+    this.audit.log({
+      actorUserId: actor?.id,
+      actorRole: actor?.role,
+      action: 'store_cancelled',
+      entityType: 'order',
+      entityId: id,
+      metadata: {
+        reason: data.reason,
+        notes: data.notes ?? null,
+        storeId: order.storeId,
+      },
+    })
+
+    return this.prisma.order.findUnique({
+      where: { id },
+      include: {
+        interests: true,
+        items: {
+          include: {
             product: true,
           },
         },

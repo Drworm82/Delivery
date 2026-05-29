@@ -28,3 +28,10 @@ export async function deleteOrder(orderId) {
     method: 'DELETE',
   })
 }
+
+export async function cancelOrder(orderId, data) {
+  return authFetch(`/orders/${orderId}/store-cancel`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}

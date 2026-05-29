@@ -222,7 +222,12 @@ export class OrdersController {
       body.driverVehicle = req.user.vehicle
     }
 
-    return this.ordersService.update(id, body)
+    return this.ordersService.update(
+      id,
+      body,
+      req.user?.storeId,
+      req.user,
+    )
   }
 
   @Post(':id/cancel-driver')
@@ -241,6 +246,25 @@ export class OrdersController {
         reason: body.reason,
         notes: body.notes,
       },
+      req.user,
+    )
+  }
+
+  @Patch(':id/store-cancel')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.STORE_ADMIN,
+  )
+  storeCancel(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { reason: string; notes?: string },
+  ) {
+    return this.ordersService.storeCancel(
+      id,
+      { reason: body.reason, notes: body.notes },
+      req.user?.storeId ?? undefined,
       req.user,
     )
   }

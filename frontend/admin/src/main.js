@@ -20,6 +20,7 @@ import {
   createOrder,
   updateOrderStatus,
   deleteOrder,
+  cancelOrder,
 
 } from './orders/orders'
 
@@ -67,6 +68,9 @@ let driverSubTab = 'access'
 let ordersSubTab = 'nuevos'
 let orderFormOpen = false
 let productFormOpen = false
+let cancelModalOrderId = null
+let revealedDeliveryCodes = {}
+let confirmCodeReveal = null
 let lastScrollY = 0
 
 /* #########################################################
@@ -826,7 +830,7 @@ async function renderDeliveryView() {
         <div style="font-size:22px;font-weight:800;color:#1A1A1A;letter-spacing:-0.5px">
           🛵 En tránsito
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;flex-wrap:wrap">
           <span style="background:#DBEAFE;color:#1D4ED8;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px">
             ${activeDeliveries.length} activos
           </span>
@@ -1344,14 +1348,14 @@ function scrollActiveTabIntoView() {
 
 function getOrdersTabStatuses(tab) {
   const map = {
-    nuevos:     ['pending_driver'],
+    nuevos:     ['pending_driver', 'driver_assigned'],
     preparando: ['preparing'],
     listos:     ['ready_for_pickup'],
-    enruta:     ['picked_up', 'on_the_way', 'driver_assigned'],
+    enruta:     ['picked_up', 'on_the_way'],
     historial:  ['delivered', 'cancelled_driver', 'CANCELLED'],
     retrasados: ['pending_driver', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way', 'driver_assigned', 'delivery_attempted', 'customer_unreachable'],
   }
-  return map[tab] || []
+  return (map[tab] || []).map(s => s.toLowerCase())
 }
 
 function getTabLabel(tab) {
@@ -1455,7 +1459,7 @@ async function renderOrdersView() {
 
   const ordersTabsHtml = `
     <div class="orders-tabs-wrapper">
-      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;padding-right:16px;-webkit-overflow-scrolling:touch">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;overflow-x:auto;padding-bottom:8px;padding-right:16px;-webkit-overflow-scrolling:touch">
         ${tabKeys.map(key => {
           const count = tabCounts[key]
           const isActive = ordersSubTab === key
@@ -1548,8 +1552,10 @@ async function renderOrdersView() {
   ` : ''
 
   /* ── Filter orders by active tab ── */
+  const normalizeStatus = (s) => (s || "").toLowerCase()
+
   const activeStatusesList = getOrdersTabStatuses(ordersSubTab)
-  let filteredOrders = orders.filter(o => activeStatusesList.includes(o.status))
+  let filteredOrders = orders.filter(o => activeStatusesList.includes(normalizeStatus(o.status)))
 
   if (ordersSubTab === 'retrasados') {
     filteredOrders = filteredOrders.filter(o => {
@@ -1562,6 +1568,7 @@ async function renderOrdersView() {
   const listTitle = ordersSubTab === 'historial' ? 'Historial de pedidos' : `${getTabLabel(ordersSubTab)} (${filteredOrders.length})`
 
   /* ── Order cards ── */
+
   const STATUS = {
     pending_driver:      { label: "Esperando repartidor", color: "#6B7280",  bg: "#F3F4F6" },
     preparing:           { label: "Preparando",           color: "#D97706",  bg: "#FEF9C3" },
@@ -1591,7 +1598,8 @@ async function renderOrdersView() {
       <p>Sin pedidos en esta categoría</p>
     </div>
   ` : filteredOrders.map(order => {
-    const s = STATUS[order.status] || { label: order.status, color: "#6B7280", bg: "#F3F4F6" }
+    const status = normalizeStatus(order.status)
+    const s = STATUS[status] || { label: order.status, color: "#6B7280", bg: "#F3F4F6" }
     const mins = ageMinutes(order)
     const threshold = delayedThreshold[order.status]
     const isDelayed = threshold && mins > threshold
@@ -1621,27 +1629,92 @@ async function renderOrdersView() {
         <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
           <span style="display:inline-block;background:${s.bg};color:${s.color};font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px">${s.label}</span>
           ${order.paymentMethod ? `<span style="font-size:10px;font-weight:600;color:${order.paymentMethod === "cash" ? "#D97706" : "#2563EB"}">${order.paymentMethod === "cash" ? "💵 Efectivo" : "💳 Tarjeta"}</span>` : ""}
-          ${order.pickupCode ? `<span style="display:inline-block;background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;color:#D97706;letter-spacing:1px">Código: ${order.pickupCode}</span>` : ""}
         </div>
 
         ${isHistory ? `
-          <div style="display:flex;gap:6px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="order-action-btn button button-sm button-secondary" data-order-id="${order.id}" data-action="view_detail" style="flex:1">Ver detalle</button>
             <button class="order-delete-btn button button-sm button-danger" data-order-id="${order.id}" style="flex:1">🗑️ Borrar</button>
           </div>
         ` : `
-          <div style="display:flex;gap:6px">
-            ${order.status === "preparing" ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${status === "preparing" ? `
               <button class="order-action-btn button button-success button-sm" data-order-id="${order.id}" data-action="ready_for_pickup" style="flex:1">✅ Listo para recoger</button>
             ` : ""}
-            ${order.status === "ready_for_pickup" ? `
+            ${status === "ready_for_pickup" ? `
               <button class="order-action-btn button button-sm" style="background:#7C3AED;flex:1" data-order-id="${order.id}" data-action="driver_assigned">🛵 Asignar repartidor</button>
+            ` : ""}
+            ${["pending_driver","preparing","ready_for_pickup","driver_assigned"].includes(status) ? `
+              <button class="order-cancel-btn button button-sm button-danger" data-order-id="${order.id}" style="flex:1">🚫 Cancelar</button>
             ` : ""}
           </div>
         `}
       </div>
+
+      ${order.pickupCode || order.deliveryCode ? `
+        <div style="margin-top:6px;padding-top:6px;border-top:1px solid #F0F0F0;font-size:12px">
+          ${order.pickupCode ? `
+            <div style="margin-bottom:4px">
+              <span>📦 Código repartidor: <strong style="font-family:monospace;font-size:14px;color:#1A1A1A;letter-spacing:2px">${order.pickupCode}</strong></span>
+            </div>
+          ` : ''}
+          ${order.deliveryCode ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              ${revealedDeliveryCodes[order.id]
+                ? `<span>Código de entrega: <strong style="font-family:monospace;font-size:14px;color:#1A1A1A;letter-spacing:2px">${order.deliveryCode}</strong></span>
+                   <button class="code-toggle-btn" data-order-id="${order.id}" data-type="delivery" data-action="hide" style="background:none;border:none;color:#FF3008;font-weight:700;cursor:pointer;font-size:12px;padding:2px 6px">Ocultar</button>`
+                : `<span>🔐 Código de entrega oculto</span>
+                   <button class="code-toggle-btn" data-order-id="${order.id}" data-type="delivery" data-action="show" style="background:#FF3008;color:#fff;border:none;padding:3px 12px;border-radius:8px;font-weight:700;cursor:pointer;font-size:12px">Mostrar</button>`
+              }
+            </div>
+          ` : ''}
+          <div style="font-size:10px;color:#AAA;margin-top:2px">⚠️ Solo para soporte al cliente.</div>
+        </div>
+      ` : ''}
+    </div>
     `
   }).join('')
+
+  const cancelModalHtml = cancelModalOrderId ? `
+    <div class="cancel-modal-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div class="cancel-modal" style="background:#fff;border-radius:16px;padding:24px;width:100%;max-width:400px;box-shadow:0 20px 40px rgba(0,0,0,0.3)">
+        <div style="font-size:18px;font-weight:800;color:#1A1A1A;margin-bottom:16px">🚫 Cancelar pedido</div>
+        <select id="cancelReason" style="width:100%;padding:12px 16px;border:1.5px solid #E8E8E8;border-radius:12px;font-size:15px;font-weight:600;color:#1A1A1A;background:#FAFAFA;margin-bottom:12px;outline:none">
+          <option value="">Selecciona una razón</option>
+          <option value="out_of_stock">Sin stock</option>
+          <option value="duplicate_order">Pedido duplicado</option>
+          <option value="customer_cancelled">Cliente canceló</option>
+          <option value="store_closed">Tienda cerrada</option>
+          <option value="payment_issue">Problema de pago</option>
+          <option value="other">Otro</option>
+        </select>
+        <textarea id="cancelNotes" placeholder="Notas opcionales" style="width:100%;padding:12px 16px;border:1.5px solid #E8E8E8;border-radius:12px;font-size:15px;font-family:DM Sans,sans-serif;color:#1A1A1A;background:#FAFAFA;outline:none;resize:vertical;min-height:80px;box-sizing:border-box;margin-bottom:16px"></textarea>
+        <div style="display:flex;gap:8px">
+          <button id="cancelModalClose" class="button button-sm button-secondary" style="flex:1">Cerrar</button>
+          <button id="cancelModalConfirm" class="button button-sm button-danger" data-order-id="${cancelModalOrderId}" style="flex:1;background:#DC2626">🚫 Confirmar cancelación</button>
+        </div>
+      </div>
+    </div>
+  ` : ''
+
+  const confirmCodeHtml = confirmCodeReveal ? `
+    <div class="confirm-code-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px">
+      <div style="background:#fff;border-radius:16px;padding:24px;width:100%;max-width:380px;box-shadow:0 20px 40px rgba(0,0,0,0.3)">
+        <div style="font-size:18px;font-weight:800;color:#1A1A1A;margin-bottom:12px">⚠️ Mostrar código</div>
+        <p style="font-size:13px;color:#6B7280;line-height:1.6;margin-bottom:20px">
+          ⚠️ Este código es únicamente para soporte operativo.<br><br>
+          Código de recogida:<br>
+          Puede compartirse con el repartidor únicamente durante la recogida del pedido.<br><br>
+          Código de entrega:<br>
+          Debe compartirse únicamente con el cliente final.
+        </p>
+        <div style="display:flex;gap:8px">
+          <button id="confirmCodeCancel" class="button button-sm button-secondary" style="flex:1">Cancelar</button>
+          <button id="confirmCodeAccept" class="button button-sm" style="flex:1;background:#FF3008;color:#fff;font-weight:700" data-order-id="${confirmCodeReveal.orderId}" data-type="${confirmCodeReveal.type}">Mostrar código</button>
+        </div>
+      </div>
+    </div>
+  ` : ''
 
   return `
     <div class="panel">
@@ -1650,13 +1723,15 @@ async function renderOrdersView() {
       ${ordersTabsHtml}
       ${formHtml}
       ${cardsHtml}
+      ${cancelModalHtml}
+      ${confirmCodeHtml}
     </div>
   `
 }
 
 /* #########################################################
     18. RENDER PRODUCTS VIEW
-######################################################### */
+  ######################################################### */
 async function renderProductsView() {
 
   let products = []
@@ -2536,7 +2611,94 @@ document
     })
   })
 
+  /* -------------------------------------------------------
+      Cancel order button click → open modal
+  ------------------------------------------------------- */
 
+  document.querySelectorAll('.order-cancel-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cancelModalOrderId = btn.dataset.orderId
+      render()
+    })
+  })
+
+  /* -------------------------------------------------------
+      Cancel modal confirm
+  ------------------------------------------------------- */
+
+  document.querySelector('#cancelModalConfirm')?.addEventListener('click', async () => {
+    const orderId = document.querySelector('#cancelModalConfirm').dataset.orderId
+    const reason = document.querySelector('#cancelReason').value
+    const notes = document.querySelector('#cancelNotes').value.trim()
+    if (!reason) {
+      alert('Selecciona una razón de cancelación')
+      return
+    }
+    try {
+      await cancelOrder(orderId, { reason, notes: notes || undefined })
+      cancelModalOrderId = null
+      render()
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  })
+
+  /* -------------------------------------------------------
+      Cancel modal close / overlay dismiss
+  ------------------------------------------------------- */
+
+  document.querySelector('#cancelModalClose')?.addEventListener('click', () => {
+    cancelModalOrderId = null
+    render()
+  })
+
+  document.querySelector('.cancel-modal-overlay')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+      cancelModalOrderId = null
+      render()
+    }
+  })
+
+  /* -------------------------------------------------------
+      Code reveal handlers
+  ------------------------------------------------------- */
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.code-toggle-btn')
+    if (!btn) return
+    const orderId = btn.dataset.orderId
+    const type = btn.dataset.type
+    const action = btn.dataset.action
+
+    if (action === 'show') {
+      confirmCodeReveal = { orderId, type }
+      render()
+    } else if (action === 'hide') {
+      delete revealedDeliveryCodes[orderId]
+      render()
+    }
+  })
+
+  document.querySelector('#confirmCodeCancel')?.addEventListener('click', () => {
+    confirmCodeReveal = null
+    render()
+  })
+
+  document.querySelector('.confirm-code-overlay')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+      confirmCodeReveal = null
+      render()
+    }
+  })
+
+  document.querySelector('#confirmCodeAccept')?.addEventListener('click', () => {
+    const el = document.querySelector('#confirmCodeAccept')
+    const orderId = el.dataset.orderId
+    const type = el.dataset.type
+    revealedDeliveryCodes[orderId] = true
+    confirmCodeReveal = null
+    render()
+  })
 
   /* -------------------------------------------------------
       Init map picker when orders tab is active
